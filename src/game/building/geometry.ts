@@ -1,0 +1,199 @@
+import { Vec2, WallOpening, WallSegment } from '../../types/game';
+
+export function snapValue(val: number, gridSize: number, enabled: boolean): number {
+  if (!enabled || gridSize <= 0) return Math.round(val * 100) / 100;
+  return Math.round(val / gridSize) * gridSize;
+}
+
+export function snapPoint(pt: Vec2, gridSize: number, enabled: boolean): Vec2 {
+  return [snapValue(pt[0], gridSize, enabled), snapValue(pt[1], gridSize, enabled)];
+}
+
+export function wallLength(start: Vec2, end: Vec2): number {
+  const dx = end[0] - start[0];
+  const dz = end[1] - start[1];
+  return Math.hypot(dx, dz);
+}
+
+export function wallAngle(start: Vec2, end: Vec2): number {
+  return Math.atan2(end[1] - start[1], end[0] - start[0]);
+}
+
+export function clampToPlot(pt: Vec2, plotWidth: number, plotDepth: number, margin = 0.5): Vec2 {
+  const hw = plotWidth / 2 - margin;
+  const hd = plotDepth / 2 - margin;
+  return [
+    Math.max(-hw, Math.min(hw, pt[0])),
+    Math.max(-hd, Math.min(hd, pt[1])),
+  ];
+}
+
+export interface WallPiece {
+  /** Center X in local wall coordinates (-len/2 .. +len/2) */
+  x: number;
+  /** Center Y in local wall coordinates (0 .. height) */
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Splits a wall into solid rectangular pieces around door and window openings
+ * so openings are genuine 3D cutouts rather than floating decals.
+ */
+export function computeWallPieces(wall: WallSegment, displayHeight: number): WallPiece[] {
+  const len = wallLength(wall.start, wall.end);
+  if (len < 0.05) return [];
+
+  const sorted = [...wall.openings]
+    .map((op) => {
+      const center = op.offset * len;
+      const halfW = Math.min(op.width / 2, len * 0.45);
+      const startX = Math.max(0.08, center - halfW);
+      const endX = Math.min(len - 0.08, center + halfW);
+      return {
+        op,
+        startX,
+        endX,
+      };
+    })
+    .filter((item) => item.endX > item.startX + 0.05)
+    .sort((a, b) => a.startX - b.startX);
+
+  const pieces: WallPiece[] = [];
+  let cursor = 0;
+
+  for (const item of sorted) {
+    const { op, startX, endX } = item;
+    if (startX > cursor + 0.01) {
+      const w = startX - cursor;
+      pieces.push({
+        x: cursor + w / 2 - len / 2,
+        y: displayHeight / 2,
+        width: w,
+        height: displayHeight,
+      });
+    }
+
+    const opW = endX - startX;
+    const opCenterX = startX + opW / 2 - len / 2;
+
+    // Sill below opening (for windows)
+    const sillH = Math.min(op.sillHeight, displayHeight);
+    if (sillH > 0.02) {
+      pieces.push({
+        x: opCenterX,
+        y: sillH / 2,
+        width: opW,
+        height: sillH,
+      });
+    }
+
+    // Lintel above opening
+    const opTop = op.sillHeight + op.height;
+    if (displayHeight > opTop + 0.02) {
+      const lintelH = displayHeight - opTop;
+      pieces.push({
+        x: opCenterX,
+        y: opTop + lintelH / 2,
+        width: opW,
+        height: lintelH,
+      });
+    }
+
+    cursor = Math.max(cursor, endX);
+  }
+
+  if (len - cursor > 0.01) {
+    const w = len - cursor;
+    pieces.push({
+      x: cursor + w / 2 - len / 2,
+      y: displayHeight / 2,
+      width: w,
+      height: displayHeight,
+    });
+  }
+
+  return pieces;
+}
+
+/**
+ * Projects a world XZ point onto a wall segment and returns normalized offset (0..1) and distance.
+ */
+export function projectPointOntoWall(
+  pt: Vec2,
+  wall: WallSegment
+): { offset: number; distance: number } {
+  const ax = wall.start[0];
+  const az = wall.start[1];
+  const bx = wall.end[0];
+  const bz = wall.end[1];
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq < 1e-6) return { offset: 0.5, distance: Infinity };
+
+  let t = ((pt[0] - ax) * dx + (pt[1] - az) * dz) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  const px = ax + t * dx;
+  const pz = az + t * dz;
+  return {
+    offset: t,
+    distance: Math.hypot(pt[0] - px, pt[1] - pz),
+  };
+}
+
+export function canPlaceOpeningOnWall(
+  wall: WallSegment,
+  offset: number,
+  width: number,
+  ignoreOpeningId?: string
+): boolean {
+  const len = wallLength(wall.start, wall.end);
+  if (len < width + 0.3) return false;
+  const center = offset * len;
+  const start = center - width / 2;
+  const end = center + width / 2;
+  if (start < 0.12 || end > len - 0.12) return false;
+
+  for (const op of wall.openings) {
+    if (op.id === ignoreOpeningId) continue;
+    const oc = op.offset * len;
+    const os = oc - op.width / 2 - 0.1;
+    const oe = oc + op.width / 2 + 0.1;
+    if (!(end <= os || start >= oe)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function createDefaultOpening(
+  type: 'door' | 'window',
+  offset: number
+): WallOpening {
+  if (type === 'door') {
+    return {
+      id: `op_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      type: 'door',
+      offset,
+      width: 1.05,
+      height: 2.15,
+      sillHeight: 0,
+      frameColor: '#6D859B',
+      style: 'classic',
+      price: 260,
+    };
+  }
+  return {
+    id: `op_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type: 'window',
+    offset,
+    width: 1.45,
+    height: 1.35,
+    sillHeight: 0.85,
+    frameColor: '#F3ECE2',
+    style: 'curtain',
+    price: 220,
+  };
+}

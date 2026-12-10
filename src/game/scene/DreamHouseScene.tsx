@@ -1,0 +1,683 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Canvas, ThreeEvent } from '@react-three/fiber';
+import { ContactShadows, Grid, Html, RoundedBox } from '@react-three/drei';
+import * as THREE from 'three';
+import { useGameStore } from '../../store/useGameStore';
+import { CameraRig } from '../camera/CameraRig';
+import { WallMesh } from '../walls/WallMesh';
+import { RoomFloorMesh } from '../rooms/RoomFloorMesh';
+import { FurnitureMesh } from '../furniture/FurnitureMesh';
+import {
+  clampToPlot,
+  projectPointOntoWall,
+  snapPoint,
+  wallAngle,
+  wallLength,
+} from '../building/geometry';
+import { getCatalogItem } from '../assets/catalog';
+import { LightingMood, PlotType, Vec2, WallSegment } from '../../types/game';
+
+const LIGHTING_PRESETS: Record<
+  LightingMood,
+  {
+    bg: Record<PlotType, string>;
+    sunColor: string;
+    sunIntensity: number;
+    sunPos: [number, number, number];
+    ambientIntensity: number;
+    hemiSky: string;
+    hemiGround: string;
+    hemiIntensity: number;
+  }
+> = {
+  day: {
+    bg: {
+      meadow: '#A8C8BC',
+      desert: '#DCC0A0',
+      coastal: '#B2CED8',
+      forest: '#92B29F',
+    },
+    sunColor: '#FFF6E5',
+    sunIntensity: 1.55,
+    sunPos: [12, 18, 10],
+    ambientIntensity: 0.45,
+    hemiSky: '#F4F8FA',
+    hemiGround: '#C5B09B',
+    hemiIntensity: 0.55,
+  },
+  sunset: {
+    bg: {
+      meadow: '#8EB0A5',
+      desert: '#C9A483',
+      coastal: '#98B4BE',
+      forest: '#7B9B8A',
+    },
+    sunColor: '#FFD5A5',
+    sunIntensity: 1.45,
+    sunPos: [14, 11, 8],
+    ambientIntensity: 0.36,
+    hemiSky: '#FFE5CC',
+    hemiGround: '#9E8168',
+    hemiIntensity: 0.5,
+  },
+  night: {
+    bg: {
+      meadow: '#3B4D54',
+      desert: '#4A4147',
+      coastal: '#334556',
+      forest: '#2E3F3D',
+    },
+    sunColor: '#9AB8E8',
+    sunIntensity: 0.42,
+    sunPos: [-10, 14, -8],
+    ambientIntensity: 0.22,
+    hemiSky: '#5C7394',
+    hemiGround: '#3A322C',
+    hemiIntensity: 0.3,
+  },
+};
+
+const PLOT_GROUND_COLORS: Record<PlotType, { base: string; edge: string; tuft: string }> = {
+  meadow: { base: '#96B59C', edge: '#7A9981', tuft: '#759B7C' },
+  desert: { base: '#CFAF8B', edge: '#B6936F', tuft: '#BA9873' },
+  coastal: { base: '#A9C2BA', edge: '#8CA89F', tuft: '#85A69B' },
+  forest: { base: '#7E9C84', edge: '#648069', tuft: '#5C7B63' },
+};
+
+const GabledRoofMesh: React.FC<{
+  width: number;
+  depth: number;
+  cx: number;
+  cz: number;
+  maxH: number;
+  roofColor: string;
+}> = ({ width, depth, cx, cz, maxH, roofColor }) => {
+  const gableGeo = useMemo(() => {
+    const shape = new THREE.Shape();
+    const hw = width / 2;
+    const peak = 1.65;
+    shape.moveTo(-hw, 0);
+    shape.lineTo(hw, 0);
+    shape.lineTo(0, peak);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: false,
+    });
+    geo.translate(0, 0, -depth / 2);
+    return geo;
+  }, [width, depth]);
+
+  return (
+    <mesh geometry={gableGeo} position={[cx, maxH, cz]} castShadow receiveShadow>
+      <meshStandardMaterial color={roofColor} roughness={0.84} />
+    </mesh>
+  );
+};
+
+const HipRoofMesh: React.FC<{
+  width: number;
+  depth: number;
+  cx: number;
+  cz: number;
+  maxH: number;
+  roofColor: string;
+}> = ({ width, depth, cx, cz, maxH, roofColor }) => {
+  const hipGeo = useMemo(() => {
+    const hw = width / 2;
+    const hd = depth / 2;
+    const peak = 1.75;
+    // Slight ridge along the longer axis for a true architectural hip roof
+    const ridgeHalfX = width > depth ? (width - depth) * 0.35 : 0;
+    const ridgeHalfZ = depth > width ? (depth - width) * 0.35 : 0;
+
+    // 4 eaves corners
+    const fl: [number, number, number] = [-hw, 0, hd];
+    const fr: [number, number, number] = [hw, 0, hd];
+    const br: [number, number, number] = [hw, 0, -hd];
+    const bl: [number, number, number] = [-hw, 0, -hd];
+
+    // 2 ridge endpoints (collapse to apex if square)
+    const r1: [number, number, number] = [-ridgeHalfX, peak, -ridgeHalfZ];
+    const r2: [number, number, number] = [ridgeHalfX, peak, ridgeHalfZ];
+
+    const positions: number[] = [];
+    const pushTri = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number]
+    ) => {
+      positions.push(...a, ...b, ...c);
+    };
+
+    if (width >= depth) {
+      // Ridge runs along X: r1 = (-rx, peak, 0), r2 = (+rx, peak, 0)
+      const rl: [number, number, number] = [-ridgeHalfX, peak, 0];
+      const rr: [number, number, number] = [ridgeHalfX, peak, 0];
+      // Front slope (quad -> 2 tris)
+      pushTri(fl, fr, rr);
+      pushTri(fl, rr, rl);
+      // Back slope
+      pushTri(br, bl, rl);
+      pushTri(br, rl, rr);
+      // Left hip
+      pushTri(bl, fl, rl);
+      // Right hip
+      pushTri(fr, br, rr);
+    } else {
+      // Ridge runs along Z: r1 = (0, peak, -rz), r2 = (0, peak, +rz)
+      const rb: [number, number, number] = [0, peak, -ridgeHalfZ];
+      const rf: [number, number, number] = [0, peak, ridgeHalfZ];
+      // Left slope
+      pushTri(bl, fl, rf);
+      pushTri(bl, rf, rb);
+      // Right slope
+      pushTri(fr, br, rb);
+      pushTri(fr, rb, rf);
+      // Front hip
+      pushTri(fl, fr, rf);
+      // Back hip
+      pushTri(br, bl, rb);
+    }
+
+    // Bottom soffit cap so underside is clean
+    pushTri(fl, br, fr);
+    pushTri(fl, bl, br);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.computeVertexNormals();
+    return geo;
+  }, [width, depth]);
+
+  return (
+    <group position={[cx, maxH, cz]}>
+      {/* Eaves trim board */}
+      <RoundedBox args={[width + 0.08, 0.12, depth + 0.08]} radius={0.02} position={[0, -0.02, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color="#EFE7DC" roughness={0.8} />
+      </RoundedBox>
+      <mesh geometry={hipGeo} position={[0, 0.04, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color={roofColor} roughness={0.84} />
+      </mesh>
+    </group>
+  );
+};
+
+const RoofOverlay: React.FC = () => {
+  const project = useGameStore((s) => s.currentProject);
+  if (!project || !project.building.exterior.roofVisible) return null;
+  const walls = project.building.walls;
+  if (walls.length < 3) return null;
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  let maxH = 2.8;
+
+  for (const w of walls) {
+    minX = Math.min(minX, w.start[0], w.end[0]);
+    maxX = Math.max(maxX, w.start[0], w.end[0]);
+    minZ = Math.min(minZ, w.start[1], w.end[1]);
+    maxZ = Math.max(maxZ, w.start[1], w.end[1]);
+    maxH = Math.max(maxH, w.height);
+  }
+
+  const width = Math.max(1, maxX - minX + 0.65);
+  const depth = Math.max(1, maxZ - minZ + 0.65);
+  const cx = (minX + maxX) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const { roofStyle, roofColor } = project.building.exterior;
+
+  if (roofStyle === 'flat') {
+    return (
+      <RoundedBox
+        args={[width, 0.24, depth]}
+        radius={0.04}
+        position={[cx, maxH + 0.12, cz]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial color={roofColor} roughness={0.82} />
+      </RoundedBox>
+    );
+  }
+
+  if (roofStyle === 'hip') {
+    return (
+      <HipRoofMesh
+        width={width}
+        depth={depth}
+        cx={cx}
+        cz={cz}
+        maxH={maxH}
+        roofColor={roofColor}
+      />
+    );
+  }
+
+  return (
+    <GabledRoofMesh
+      width={width}
+      depth={depth}
+      cx={cx}
+      cz={cz}
+      maxH={maxH}
+      roofColor={roofColor}
+    />
+  );
+};
+
+const SceneContent: React.FC = () => {
+  const project = useGameStore((s) => s.currentProject);
+  const activeTool = useGameStore((s) => s.activeTool);
+  const selectedCatalogId = useGameStore((s) => s.selectedCatalogId);
+  const placingRotationY = useGameStore((s) => s.placingRotationY);
+  const selection = useGameStore((s) => s.selection);
+  const wallDrawStart = useGameStore((s) => s.wallDrawStart);
+  const wallViewMode = useGameStore((s) => s.wallViewMode);
+  const lightingMood = useGameStore((s) => s.lightingMood);
+  const settings = useGameStore((s) => s.settings);
+  const selectedColor = useGameStore((s) => s.selectedColor);
+  const selectedMaterialId = useGameStore((s) => s.selectedMaterialId);
+
+  const setSelection = useGameStore((s) => s.setSelection);
+  const setWallDrawStart = useGameStore((s) => s.setWallDrawStart);
+  const setIsDraggingObject = useGameStore((s) => s.setIsDraggingObject);
+  const addWall = useGameStore((s) => s.addWall);
+  const deleteWall = useGameStore((s) => s.deleteWall);
+  const updateWall = useGameStore((s) => s.updateWall);
+  const addOpeningToWall = useGameStore((s) => s.addOpeningToWall);
+  const deleteOpening = useGameStore((s) => s.deleteOpening);
+  const updateRoom = useGameStore((s) => s.updateRoom);
+  const placeFurniture = useGameStore((s) => s.placeFurniture);
+  const updateFurniture = useGameStore((s) => s.updateFurniture);
+  const deleteFurniture = useGameStore((s) => s.deleteFurniture);
+
+  const [hoverPoint, setHoverPoint] = useState<Vec2 | null>(null);
+  const [draggingFurnitureId, setDraggingFurnitureId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!draggingFurnitureId) return;
+    const onWinUp = () => {
+      setDraggingFurnitureId(null);
+      setIsDraggingObject(false);
+    };
+    window.addEventListener('pointerup', onWinUp);
+    return () => window.removeEventListener('pointerup', onWinUp);
+  }, [draggingFurnitureId, setIsDraggingObject]);
+
+  if (!project) return null;
+
+  const { plot, building } = project;
+  const lightPreset = LIGHTING_PRESETS[lightingMood];
+  const bgHex = lightPreset.bg[plot.type];
+  const groundColors = PLOT_GROUND_COLORS[plot.type];
+
+  const isPointInsidePlot = (pt: Vec2) =>
+    Math.abs(pt[0]) <= plot.width / 2 - 0.35 &&
+    Math.abs(pt[1]) <= plot.depth / 2 - 0.35;
+
+  const handleGroundMove = (e: ThreeEvent<PointerEvent>) => {
+    const raw: Vec2 = [e.point.x, e.point.z];
+    const snapped = snapPoint(raw, settings.gridSize, settings.snapToGrid);
+    setHoverPoint(snapped);
+
+    if (draggingFurnitureId && activeTool === 'select') {
+      const clamped = clampToPlot(snapped, plot.width, plot.depth, 0.4);
+      const existing = building.furniture.find((f) => f.id === draggingFurnitureId);
+      if (existing) {
+        updateFurniture(draggingFurnitureId, {
+          position: [clamped[0], existing.position[1], clamped[1]],
+        });
+      }
+    }
+  };
+
+  const handleGroundUp = () => {
+    if (draggingFurnitureId) {
+      setDraggingFurnitureId(null);
+      setIsDraggingObject(false);
+    }
+  };
+
+  const handleGroundClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    const raw: Vec2 = [e.point.x, e.point.z];
+    const snapped = clampToPlot(
+      snapPoint(raw, settings.gridSize, settings.snapToGrid),
+      plot.width,
+      plot.depth,
+      0.35
+    );
+
+    if (activeTool === 'wall') {
+      if (!wallDrawStart) {
+        setWallDrawStart(snapped);
+      } else {
+        addWall(wallDrawStart, snapped);
+        // Chain wall drawing seamlessly from previous end point!
+        setWallDrawStart(snapped);
+      }
+      return;
+    }
+
+    if (activeTool === 'furniture' && selectedCatalogId) {
+      if (isPointInsidePlot(snapped)) {
+        placeFurniture(selectedCatalogId, [snapped[0], 0, snapped[1]], placingRotationY);
+      }
+      return;
+    }
+
+    if (activeTool === 'select') {
+      setSelection(null);
+    }
+  };
+
+  const handleWallClick = (e: ThreeEvent<MouseEvent>, wall: WallSegment) => {
+    e.stopPropagation();
+    if (activeTool === 'erase') {
+      deleteWall(wall.id);
+      return;
+    }
+    if (activeTool === 'paint') {
+      updateWall(wall.id, {
+        interiorColor: selectedColor,
+        interiorMaterialId: selectedMaterialId.startsWith('wall_')
+          ? selectedMaterialId
+          : wall.interiorMaterialId,
+      });
+      return;
+    }
+    if (activeTool === 'door' || activeTool === 'window') {
+      const { offset } = projectPointOntoWall([e.point.x, e.point.z], wall);
+      addOpeningToWall(wall.id, activeTool, offset);
+      return;
+    }
+    if (activeTool === 'wall') {
+      // Allow snapping wall drawing onto existing wall endpoints
+      const raw: Vec2 = [e.point.x, e.point.z];
+      const snapped = snapPoint(raw, settings.gridSize, settings.snapToGrid);
+      if (!wallDrawStart) setWallDrawStart(snapped);
+      else {
+        addWall(wallDrawStart, snapped);
+        setWallDrawStart(snapped);
+      }
+      return;
+    }
+    setSelection({ kind: 'wall', id: wall.id });
+  };
+
+  const handleOpeningClick = (
+    e: ThreeEvent<MouseEvent>,
+    wallId: string,
+    openingId: string
+  ) => {
+    e.stopPropagation();
+    if (activeTool === 'erase') {
+      deleteOpening(wallId, openingId);
+      return;
+    }
+    setSelection({ kind: 'opening', wallId, id: openingId });
+  };
+
+  // Decorative subtle grass/foliage tufts around outside of plot (inspired by screenshots 1 & 2)
+  const tufts = useMemo(() => {
+    const arr: [number, number, number][] = [];
+    const halfW = plot.width / 2;
+    const halfD = plot.depth / 2;
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2 + 0.13;
+      const dist = 1.6 + ((i * 7) % 5) * 0.7;
+      const tx = Math.cos(ang) * (halfW + dist);
+      const tz = Math.sin(ang) * (halfD + dist);
+      arr.push([tx, 0.12, tz]);
+    }
+    return arr;
+  }, [plot.width, plot.depth]);
+
+  const previewCatalog = selectedCatalogId ? getCatalogItem(selectedCatalogId) : null;
+  const wallPreviewLen =
+    wallDrawStart && hoverPoint ? wallLength(wallDrawStart, hoverPoint) : 0;
+
+  return (
+    <>
+      <color attach="background" args={[bgHex]} />
+      <fog attach="fog" args={[bgHex, 24, 52]} />
+
+      {/* Warm Cozy Lighting Rig */}
+      <ambientLight intensity={lightPreset.ambientIntensity} color="#FFF8EE" />
+      <hemisphereLight
+        args={[lightPreset.hemiSky, lightPreset.hemiGround, lightPreset.hemiIntensity]}
+      />
+      <directionalLight
+        position={lightPreset.sunPos}
+        intensity={lightPreset.sunIntensity}
+        color={lightPreset.sunColor}
+        castShadow={settings.shadows}
+        shadow-mapSize-width={settings.quality === 'high' ? 2048 : 1024}
+        shadow-mapSize-height={settings.quality === 'high' ? 2048 : 1024}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={18}
+        shadow-camera-bottom={-18}
+        shadow-camera-near={1}
+        shadow-camera-far={50}
+        shadow-bias={-0.0005}
+      />
+
+      {/* Soft Contact Shadows for cozy miniature diorama feel */}
+      {settings.shadows && (
+        <ContactShadows
+          position={[0, 0.005, 0]}
+          opacity={lightingMood === 'night' ? 0.25 : 0.35}
+          scale={plot.width + 6}
+          blur={1.8}
+          far={4}
+          resolution={512}
+          color="#3A3128"
+        />
+      )}
+
+      {/* Plot Base Diorama Slab */}
+      <RoundedBox
+        args={[plot.width + 0.6, 0.42, plot.depth + 0.6]}
+        radius={0.14}
+        position={[0, -0.21, 0]}
+        receiveShadow
+      >
+        <meshStandardMaterial color={groundColors.edge} roughness={0.92} />
+      </RoundedBox>
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0, 0]}
+        receiveShadow
+        onPointerMove={handleGroundMove}
+        onPointerUp={handleGroundUp}
+        onClick={handleGroundClick}
+      >
+        <planeGeometry args={[plot.width, plot.depth]} />
+        <meshStandardMaterial color={groundColors.base} roughness={0.94} />
+      </mesh>
+
+      {/* Subtle surrounding decorative tufts */}
+      {tufts.map(([tx, ty, tz], i) => (
+        <mesh key={i} position={[tx, ty - 0.14, tz]} rotation={[0, i * 0.7, 0]}>
+          <coneGeometry args={[0.16 + (i % 3) * 0.06, 0.28 + (i % 2) * 0.12, 5]} />
+          <meshStandardMaterial color={groundColors.tuft} roughness={0.95} />
+        </mesh>
+      ))}
+
+      {/* Construction Grid */}
+      {settings.showGrid && (
+        <Grid
+          position={[0, 0.008, 0]}
+          args={[plot.width, plot.depth]}
+          cellSize={settings.gridSize}
+          cellThickness={0.55}
+          cellColor="#FFFFFF"
+          sectionSize={2}
+          sectionThickness={0.95}
+          sectionColor="#E5DCD0"
+          fadeDistance={36}
+          fadeStrength={1}
+          infiniteGrid={false}
+        />
+      )}
+
+      {/* Detected Rooms (Floors) */}
+      {building.rooms.map((room) => (
+        <RoomFloorMesh
+          key={room.id}
+          room={room}
+          selected={selection?.kind === 'room' && selection.id === room.id}
+          onSelect={(e, r) => {
+            e.stopPropagation();
+            if (activeTool === 'paint') {
+              updateRoom(r.id, {
+                floorColor: selectedColor,
+                floorMaterialId: selectedMaterialId.startsWith('floor_')
+                  ? selectedMaterialId
+                  : r.floorMaterialId,
+              });
+              return;
+            }
+            if (activeTool === 'select') {
+              setSelection({ kind: 'room', id: r.id });
+            } else {
+              handleGroundClick(e);
+            }
+          }}
+        />
+      ))}
+
+      {/* Walls & Real Openings */}
+      {building.walls.map((wall) => (
+        <WallMesh
+          key={wall.id}
+          wall={wall}
+          selected={selection?.kind === 'wall' && selection.id === wall.id}
+          selectedOpeningId={
+            selection?.kind === 'opening' && selection.wallId === wall.id
+              ? selection.id
+              : null
+          }
+          wallViewMode={building.exterior.roofVisible ? 'full' : wallViewMode}
+          onWallClick={handleWallClick}
+          onOpeningClick={handleOpeningClick}
+        />
+      ))}
+
+      {/* Placed Furniture */}
+      {building.furniture.map((item) => (
+        <FurnitureMesh
+          key={item.id}
+          item={item}
+          selected={selection?.kind === 'furniture' && selection.id === item.id}
+          onSelect={(e) => {
+            e.stopPropagation();
+            if (activeTool === 'erase') {
+              deleteFurniture(item.id);
+              return;
+            }
+            if (activeTool === 'paint') {
+              updateFurniture(item.id, { color: selectedColor });
+              return;
+            }
+            if (activeTool === 'select') {
+              setSelection({ kind: 'furniture', id: item.id });
+            }
+          }}
+          onPointerDown={(e) => {
+            if (
+              activeTool === 'select' &&
+              selection?.kind === 'furniture' &&
+              selection.id === item.id
+            ) {
+              e.stopPropagation();
+              setDraggingFurnitureId(item.id);
+              setIsDraggingObject(true);
+            }
+          }}
+        />
+      ))}
+
+      {/* Roof Overlay (when toggled on) */}
+      <RoofOverlay />
+
+      {/* Live Wall Drawing Preview */}
+      {activeTool === 'wall' && hoverPoint && (
+        <group>
+          {/* Cursor snap dot */}
+          <mesh position={[hoverPoint[0], 0.06, hoverPoint[1]]}>
+            <cylinderGeometry args={[0.12, 0.12, 0.08, 16]} />
+            <meshStandardMaterial color="#558265" emissive="#558265" emissiveIntensity={0.4} />
+          </mesh>
+          {wallDrawStart && wallPreviewLen > 0.15 && (
+            <group
+              position={[
+                (wallDrawStart[0] + hoverPoint[0]) / 2,
+                1.4,
+                (wallDrawStart[1] + hoverPoint[1]) / 2,
+              ]}
+              rotation={[0, -wallAngle(wallDrawStart, hoverPoint), 0]}
+            >
+              <mesh>
+                <boxGeometry args={[wallPreviewLen, 2.8, 0.22]} />
+                <meshStandardMaterial
+                  color="#649073"
+                  transparent
+                  opacity={0.48}
+                  roughness={0.8}
+                />
+              </mesh>
+              <Html center position={[0, 1.7, 0]} style={{ pointerEvents: 'none' }}>
+                <div className="px-2 py-0.5 rounded-full bg-charcoal-800/90 text-cream-50 text-xs font-semibold whitespace-nowrap shadow-pill">
+                  {wallPreviewLen.toFixed(1)} m
+                </div>
+              </Html>
+            </group>
+          )}
+        </group>
+      )}
+
+      {/* Live Furniture Placement Preview */}
+      {activeTool === 'furniture' && previewCatalog && hoverPoint && (
+        <FurnitureMesh
+          item={{
+            id: 'preview',
+            catalogId: previewCatalog.id,
+            floorIndex: 0,
+            position: [hoverPoint[0], 0, hoverPoint[1]],
+            rotationY: placingRotationY,
+            scale: 1,
+            color: previewCatalog.defaultColor,
+            accentColor: previewCatalog.accentColor,
+            materialId: previewCatalog.defaultMaterialId,
+          }}
+          isPreview
+          isValidPreview={isPointInsidePlot(hoverPoint)}
+        />
+      )}
+
+      <CameraRig />
+    </>
+  );
+};
+
+export const DreamHouseScene: React.FC = () => {
+  const shadows = useGameStore((s) => s.settings.shadows);
+
+  return (
+    <div className="w-full h-full relative">
+      <Canvas
+        shadows={shadows}
+        dpr={[1, 2]}
+        camera={{ position: [-10.5, 10.5, 11.5], fov: 36, near: 0.1, far: 120 }}
+        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      >
+        <SceneContent />
+      </Canvas>
+    </div>
+  );
+};
