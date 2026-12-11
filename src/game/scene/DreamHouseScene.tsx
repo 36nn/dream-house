@@ -669,7 +669,19 @@ export const DreamHouseScene: React.FC = () => {
   const shadows = useGameStore((s) => s.settings.shadows);
 
   return (
-    <div className="w-full h-full relative">
+    <div
+      className="w-full h-full relative"
+      onContextMenu={(e) => {
+        const state = useGameStore.getState();
+        if (state.wallDrawStart) {
+          e.preventDefault();
+          state.setWallDrawStart(null);
+        } else if (state.activeTool !== 'select') {
+          e.preventDefault();
+          state.setActiveTool('select');
+        }
+      }}
+    >
       <Canvas
         shadows={shadows}
         dpr={[1, 2]}

@@ -11,6 +11,7 @@ import { LeftToolDock } from '../components/editor/LeftToolDock';
 import { RightPropertiesPanel } from '../components/editor/RightPropertiesPanel';
 import { BottomCatalogDrawer } from '../components/editor/BottomCatalogDrawer';
 import { BottomAtmosphereBar } from '../components/editor/BottomAtmosphereBar';
+import { ActiveModeBanner } from '../components/editor/ActiveModeBanner';
 import { ChallengeOverlay } from '../components/editor/ChallengeOverlay';
 import { Toast } from '../components/ui/Toast';
 import { EditorTool } from '../types/game';
@@ -116,6 +117,7 @@ export const App: React.FC = () => {
           <RightPropertiesPanel />
           <BottomCatalogDrawer />
           <BottomAtmosphereBar />
+          <ActiveModeBanner />
           <ChallengeOverlay />
         </div>
       )}
