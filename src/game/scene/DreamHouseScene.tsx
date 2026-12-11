@@ -290,6 +290,8 @@ const SceneContent: React.FC = () => {
   const addOpeningToWall = useGameStore((s) => s.addOpeningToWall);
   const deleteOpening = useGameStore((s) => s.deleteOpening);
   const updateRoom = useGameStore((s) => s.updateRoom);
+  const addManualFloor = useGameStore((s) => s.addManualFloor);
+  const deleteRoom = useGameStore((s) => s.deleteRoom);
   const placeFurniture = useGameStore((s) => s.placeFurniture);
   const updateFurniture = useGameStore((s) => s.updateFurniture);
   const deleteFurniture = useGameStore((s) => s.deleteFurniture);
@@ -318,9 +320,37 @@ const SceneContent: React.FC = () => {
     Math.abs(pt[0]) <= plot.width / 2 - 0.35 &&
     Math.abs(pt[1]) <= plot.depth / 2 - 0.35;
 
+  // Magnetic snap to any existing wall endpoint within 0.6m so closing rooms is effortless!
+  const snapWithWallCorners = (raw: Vec2): { pt: Vec2; snappedToCorner: boolean } => {
+    let best: Vec2 | null = null;
+    let bestDist = 0.6;
+    for (const w of building.walls) {
+      for (const endPt of [w.start, w.end]) {
+        const d = Math.hypot(raw[0] - endPt[0], raw[1] - endPt[1]);
+        if (d < bestDist) {
+          bestDist = d;
+          best = endPt;
+        }
+      }
+    }
+    if (best) return { pt: best, snappedToCorner: true };
+    return {
+      pt: clampToPlot(
+        snapPoint(raw, settings.gridSize, settings.snapToGrid),
+        plot.width,
+        plot.depth,
+        0.35
+      ),
+      snappedToCorner: false,
+    };
+  };
+
   const handleGroundMove = (e: ThreeEvent<PointerEvent>) => {
     const raw: Vec2 = [e.point.x, e.point.z];
-    const snapped = snapPoint(raw, settings.gridSize, settings.snapToGrid);
+    const snapped =
+      activeTool === 'wall' || activeTool === 'floor'
+        ? snapWithWallCorners(raw).pt
+        : snapPoint(raw, settings.gridSize, settings.snapToGrid);
     setHoverPoint(snapped);
 
     if (draggingFurnitureId && activeTool === 'select') {
@@ -344,23 +374,40 @@ const SceneContent: React.FC = () => {
   const handleGroundClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     const raw: Vec2 = [e.point.x, e.point.z];
+
+    if (activeTool === 'wall') {
+      const { pt: snapped, snappedToCorner } = snapWithWallCorners(raw);
+      if (!wallDrawStart) {
+        setWallDrawStart(snapped);
+      } else {
+        addWall(wallDrawStart, snapped);
+        // If user snapped onto an existing corner, they just closed a loop — end the chain cleanly!
+        if (snappedToCorner) {
+          setWallDrawStart(null);
+        } else {
+          setWallDrawStart(snapped);
+        }
+      }
+      return;
+    }
+
+    if (activeTool === 'floor') {
+      const { pt: snapped } = snapWithWallCorners(raw);
+      if (!wallDrawStart) {
+        setWallDrawStart(snapped);
+      } else {
+        addManualFloor(wallDrawStart, snapped);
+        setWallDrawStart(null);
+      }
+      return;
+    }
+
     const snapped = clampToPlot(
       snapPoint(raw, settings.gridSize, settings.snapToGrid),
       plot.width,
       plot.depth,
       0.35
     );
-
-    if (activeTool === 'wall') {
-      if (!wallDrawStart) {
-        setWallDrawStart(snapped);
-      } else {
-        addWall(wallDrawStart, snapped);
-        // Chain wall drawing seamlessly from previous end point!
-        setWallDrawStart(snapped);
-      }
-      return;
-    }
 
     if (activeTool === 'furniture' && selectedCatalogId) {
       if (isPointInsidePlot(snapped)) {
@@ -395,13 +442,21 @@ const SceneContent: React.FC = () => {
       return;
     }
     if (activeTool === 'wall') {
-      // Allow snapping wall drawing onto existing wall endpoints
-      const raw: Vec2 = [e.point.x, e.point.z];
-      const snapped = snapPoint(raw, settings.gridSize, settings.snapToGrid);
+      // Snap cleanly to nearest existing wall endpoint when clicking a wall to close a room
+      const { pt: snapped, snappedToCorner } = snapWithWallCorners([e.point.x, e.point.z]);
       if (!wallDrawStart) setWallDrawStart(snapped);
       else {
         addWall(wallDrawStart, snapped);
-        setWallDrawStart(snapped);
+        setWallDrawStart(snappedToCorner ? null : snapped);
+      }
+      return;
+    }
+    if (activeTool === 'floor') {
+      const { pt: snapped } = snapWithWallCorners([e.point.x, e.point.z]);
+      if (!wallDrawStart) setWallDrawStart(snapped);
+      else {
+        addManualFloor(wallDrawStart, snapped);
+        setWallDrawStart(null);
       }
       return;
     }
@@ -533,6 +588,10 @@ const SceneContent: React.FC = () => {
           selected={selection?.kind === 'room' && selection.id === room.id}
           onSelect={(e, r) => {
             e.stopPropagation();
+            if (activeTool === 'erase' && r.id.startsWith('manual_room_')) {
+              deleteRoom(r.id);
+              return;
+            }
             if (activeTool === 'paint') {
               updateRoom(r.id, {
                 floorColor: selectedColor,
@@ -638,6 +697,51 @@ const SceneContent: React.FC = () => {
               </Html>
             </group>
           )}
+        </group>
+      )}
+
+      {/* Live Manual Floor Rectangle Preview */}
+      {activeTool === 'floor' && hoverPoint && (
+        <group>
+          <mesh position={[hoverPoint[0], 0.06, hoverPoint[1]]}>
+            <cylinderGeometry args={[0.14, 0.14, 0.08, 16]} />
+            <meshStandardMaterial color="#C78A5B" emissive="#C78A5B" emissiveIntensity={0.4} />
+          </mesh>
+          {wallDrawStart &&
+            Math.abs(hoverPoint[0] - wallDrawStart[0]) > 0.2 &&
+            Math.abs(hoverPoint[1] - wallDrawStart[1]) > 0.2 && (
+              <group
+                position={[
+                  (wallDrawStart[0] + hoverPoint[0]) / 2,
+                  0.045,
+                  (wallDrawStart[1] + hoverPoint[1]) / 2,
+                ]}
+              >
+                <mesh rotation={[-Math.PI / 2, 0, 0]}>
+                  <planeGeometry
+                    args={[
+                      Math.abs(hoverPoint[0] - wallDrawStart[0]),
+                      Math.abs(hoverPoint[1] - wallDrawStart[1]),
+                    ]}
+                  />
+                  <meshStandardMaterial
+                    color="#C78A5B"
+                    transparent
+                    opacity={0.55}
+                    side={THREE.DoubleSide}
+                  />
+                </mesh>
+                <Html center position={[0, 0.4, 0]} style={{ pointerEvents: 'none' }}>
+                  <div className="px-2 py-0.5 rounded-full bg-charcoal-800/90 text-cream-50 text-xs font-semibold whitespace-nowrap shadow-pill">
+                    {(
+                      Math.abs(hoverPoint[0] - wallDrawStart[0]) *
+                      Math.abs(hoverPoint[1] - wallDrawStart[1])
+                    ).toFixed(1)}{' '}
+                    m²
+                  </div>
+                </Html>
+              </group>
+            )}
         </group>
       )}
 

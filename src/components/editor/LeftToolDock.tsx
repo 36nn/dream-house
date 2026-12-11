@@ -4,6 +4,7 @@ import {
   DoorOpen,
   Eraser,
   Grid3X3,
+  Layers,
   MousePointer2,
   Paintbrush,
   Square,
@@ -33,6 +34,7 @@ export const LeftToolDock: React.FC = () => {
   }[] = [
     { id: 'select', label: t.toolSelect, hint: t.toolSelectHint, icon: MousePointer2 },
     { id: 'wall', label: t.toolWall, hint: t.toolWallHint, icon: Square },
+    { id: 'floor', label: t.toolFloor, hint: t.toolFloorHint, icon: Layers },
     { id: 'door', label: t.toolDoor, hint: t.toolDoorHint, icon: DoorOpen },
     { id: 'window', label: t.toolWindow, hint: t.toolWindowHint, icon: Grid3X3 },
     { id: 'furniture', label: t.toolFurniture, hint: t.toolFurnitureHint, icon: Armchair },

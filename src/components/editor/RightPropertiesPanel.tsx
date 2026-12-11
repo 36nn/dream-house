@@ -32,6 +32,7 @@ export const RightPropertiesPanel: React.FC = () => {
   const updateOpening = useGameStore((s) => s.updateOpening);
   const deleteOpening = useGameStore((s) => s.deleteOpening);
   const updateRoom = useGameStore((s) => s.updateRoom);
+  const deleteRoom = useGameStore((s) => s.deleteRoom);
   const updateFurniture = useGameStore((s) => s.updateFurniture);
   const duplicateFurniture = useGameStore((s) => s.duplicateFurniture);
   const deleteFurniture = useGameStore((s) => s.deleteFurniture);
@@ -45,6 +46,7 @@ export const RightPropertiesPanel: React.FC = () => {
     isDraggingObject ||
     wallDrawStart !== null ||
     activeTool === 'wall' ||
+    activeTool === 'floor' ||
     activeTool === 'door' ||
     activeTool === 'window' ||
     activeTool === 'furniture' ||
@@ -341,6 +343,15 @@ export const RightPropertiesPanel: React.FC = () => {
               ))}
             </div>
           </div>
+
+          {selectedRoom.id.startsWith('manual_room_') && (
+            <button
+              onClick={() => deleteRoom(selectedRoom.id)}
+              className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-semibold transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> {t.deleteFloor}
+            </button>
+          )}
         </div>
       )}
 

@@ -15,7 +15,12 @@ export const ActiveModeBanner: React.FC = () => {
   const setActiveTool = useGameStore((s) => s.setActiveTool);
   const t = useT();
 
-  if (activeTool !== 'wall' && activeTool !== 'door' && activeTool !== 'window') {
+  if (
+    activeTool !== 'wall' &&
+    activeTool !== 'floor' &&
+    activeTool !== 'door' &&
+    activeTool !== 'window'
+  ) {
     return null;
   }
 
@@ -54,13 +59,22 @@ export const ActiveModeBanner: React.FC = () => {
           </>
         )}
 
-        {(activeTool === 'door' || activeTool === 'window') && (
+        {(activeTool === 'floor' || activeTool === 'door' || activeTool === 'window') && (
           <>
             <span className="font-semibold text-sage-300 pl-1">
-              {activeTool === 'door' ? t.toolDoor : t.toolWindow}
+              {activeTool === 'floor'
+                ? wallDrawStart
+                  ? t.drawingFloorNext
+                  : t.drawingFloorStart
+                : activeTool === 'door'
+                ? t.toolDoor
+                : t.toolWindow}
             </span>
             <button
-              onClick={() => setActiveTool('select')}
+              onClick={() => {
+                setWallDrawStart(null);
+                setActiveTool('select');
+              }}
               className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-500/85 hover:bg-red-600 text-white font-semibold transition-colors"
             >
               <X className="w-3.5 h-3.5" />

@@ -151,6 +151,8 @@ interface GameStore {
   deleteOpening: (wallId: string, openingId: string) => void;
 
   updateRoom: (roomId: string, patch: Partial<RoomData>) => void;
+  addManualFloor: (start: Vec2, end: Vec2) => void;
+  deleteRoom: (roomId: string) => void;
 
   placeFurniture: (catalogId: string, position: Vec3, rotationY?: number) => void;
   updateFurniture: (id: string, patch: Partial<PlacedFurniture>) => void;
@@ -536,6 +538,48 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const r = draft.rooms.find((x) => x.id === roomId);
       if (r) Object.assign(r, patch);
     });
+  },
+
+  addManualFloor: (start, end) => {
+    const minX = Math.min(start[0], end[0]);
+    const maxX = Math.max(start[0], end[0]);
+    const minZ = Math.min(start[1], end[1]);
+    const maxZ = Math.max(start[1], end[1]);
+    const w = maxX - minX;
+    const d = maxZ - minZ;
+    if (w < 0.4 || d < 0.4) return;
+    const area = Math.round(w * d * 10) / 10;
+    const { activeFloor, selectedMaterialId, selectedColor } = get();
+    const newRoom: RoomData = {
+      id: `manual_room_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      floorIndex: activeFloor,
+      name: get().settings.language === 'ru' ? 'Комната' : 'Room',
+      polygon: [
+        [minX, minZ],
+        [maxX, minZ],
+        [maxX, maxZ],
+        [minX, maxZ],
+      ],
+      area,
+      centroid: [(minX + maxX) / 2, (minZ + maxZ) / 2],
+      floorMaterialId: selectedMaterialId.startsWith('floor_')
+        ? selectedMaterialId
+        : 'floor_herringbone_honey',
+      floorColor: selectedMaterialId.startsWith('floor_')
+        ? selectedColor
+        : '#C78A5B',
+    };
+    get().commitBuildingMutation((draft) => {
+      draft.rooms.push(newRoom);
+    });
+    set({ selection: { kind: 'room', id: newRoom.id } });
+  },
+
+  deleteRoom: (roomId) => {
+    get().commitBuildingMutation((draft) => {
+      draft.rooms = draft.rooms.filter((r) => r.id !== roomId);
+    });
+    set({ selection: null });
   },
 
   placeFurniture: (catalogId, position, rotationY) => {

@@ -6,6 +6,7 @@ export type ScreenMode = 'menu' | 'create' | 'editor';
 export type EditorTool =
   | 'select'
   | 'wall'
+  | 'floor'
   | 'door'
   | 'window'
   | 'furniture'

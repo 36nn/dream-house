@@ -62,6 +62,7 @@ export const RoomFloorMesh: React.FC<RoomFloorMeshProps> = ({
         metalness={matDef.metalness}
         emissive={selected ? '#649073' : '#000000'}
         emissiveIntensity={selected ? 0.16 : 0}
+        side={THREE.DoubleSide}
         polygonOffset
         polygonOffsetFactor={-1}
         polygonOffsetUnits={-1}

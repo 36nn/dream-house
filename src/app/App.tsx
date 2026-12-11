@@ -95,6 +95,7 @@ export const App: React.FC = () => {
         '5': 'furniture',
         '6': 'paint',
         '7': 'erase',
+        '8': 'floor',
       };
       if (toolKeys[e.key]) {
         state.setActiveTool(toolKeys[e.key]);
