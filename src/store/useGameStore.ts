@@ -146,7 +146,7 @@ interface GameStore {
   moveWall: (wallId: string, dx: number, dz: number) => void;
   deleteWall: (wallId: string) => void;
 
-  addOpeningToWall: (wallId: string, type: 'door' | 'window', offset: number) => boolean;
+  addOpeningToWall: (wallId: string, type: 'door' | 'window', offset: number, customWidth?: number) => boolean;
   updateOpening: (wallId: string, openingId: string, patch: Partial<WallOpening>) => void;
   deleteOpening: (wallId: string, openingId: string) => void;
 
@@ -494,12 +494,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }
   },
 
-  addOpeningToWall: (wallId, type, offset) => {
+  addOpeningToWall: (wallId, type, offset, customWidth) => {
     const proj = get().currentProject;
     if (!proj) return false;
     const wall = proj.building.walls.find((w) => w.id === wallId);
     if (!wall) return false;
     const op = createDefaultOpening(type, offset);
+    if (customWidth && customWidth >= 0.55) {
+      op.width = Math.round(customWidth * 20) / 20;
+    }
     if (!canPlaceOpeningOnWall(wall, offset, op.width)) {
       get().showToast(getTranslations(get().settings.language).toastNoWallSpace);
       return false;

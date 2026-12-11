@@ -12,6 +12,8 @@ interface WallMeshProps {
   selectedOpeningId?: string | null;
   wallViewMode: WallViewMode;
   onWallClick: (e: ThreeEvent<MouseEvent>, wall: WallSegment) => void;
+  onWallPointerDown?: (e: ThreeEvent<PointerEvent>, wall: WallSegment) => void;
+  onWallPointerMove?: (e: ThreeEvent<PointerEvent>, wall: WallSegment) => void;
   onOpeningClick: (e: ThreeEvent<MouseEvent>, wallId: string, openingId: string) => void;
 }
 
@@ -21,6 +23,8 @@ export const WallMesh: React.FC<WallMeshProps> = ({
   selectedOpeningId,
   wallViewMode,
   onWallClick,
+  onWallPointerDown,
+  onWallPointerMove,
   onOpeningClick,
 }) => {
   const len = wallLength(wall.start, wall.end);
@@ -75,6 +79,8 @@ export const WallMesh: React.FC<WallMeshProps> = ({
           castShadow
           receiveShadow
           onClick={(e) => onWallClick(e, wall)}
+          onPointerDown={(e) => onWallPointerDown?.(e, wall)}
+          onPointerMove={(e) => onWallPointerMove?.(e, wall)}
         >
           <boxGeometry args={[p.width, p.height, wall.thickness - wallHash]} />
           <meshStandardMaterial

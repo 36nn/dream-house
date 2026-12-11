@@ -229,8 +229,8 @@ export const RightPropertiesPanel: React.FC = () => {
             </div>
             <input
               type="range"
-              min={0.7}
-              max={2.4}
+              min={0.6}
+              max={4.5}
               step={0.05}
               value={selectedOpening.width}
               onChange={(e) =>
@@ -241,6 +241,50 @@ export const RightPropertiesPanel: React.FC = () => {
               className="w-full accent-sage-500"
             />
           </div>
+
+          {selectedOpening.type === 'window' && (
+            <>
+              <div>
+                <div className="flex justify-between mb-1">
+                  <span className="text-charcoal-600">{t.height}</span>
+                  <span className="font-semibold">{selectedOpening.height.toFixed(2)} m</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2.3}
+                  step={0.05}
+                  value={selectedOpening.height}
+                  onChange={(e) =>
+                    updateOpening(selectedOpeningWall.id, selectedOpening.id, {
+                      height: parseFloat(e.target.value),
+                    })
+                  }
+                  className="w-full accent-sage-500"
+                />
+              </div>
+
+              <div>
+                <div className="flex justify-between mb-1">
+                  <span className="text-charcoal-600">{t.sillHeight}</span>
+                  <span className="font-semibold">{selectedOpening.sillHeight.toFixed(2)} m</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1.5}
+                  step={0.05}
+                  value={selectedOpening.sillHeight}
+                  onChange={(e) =>
+                    updateOpening(selectedOpeningWall.id, selectedOpening.id, {
+                      sillHeight: parseFloat(e.target.value),
+                    })
+                  }
+                  className="w-full accent-sage-500"
+                />
+              </div>
+            </>
+          )}
 
           <div>
             <div className="flex justify-between mb-1">

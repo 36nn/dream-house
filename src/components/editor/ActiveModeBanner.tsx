@@ -68,7 +68,7 @@ export const ActiveModeBanner: React.FC = () => {
                   : t.drawingFloorStart
                 : activeTool === 'door'
                 ? t.toolDoor
-                : t.toolWindow}
+                : `${t.toolWindow} · ${t.windowDragHint}`}
             </span>
             <button
               onClick={() => {

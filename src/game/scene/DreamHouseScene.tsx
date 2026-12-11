@@ -358,16 +358,35 @@ const SceneContent: React.FC = () => {
 
   const [hoverPoint, setHoverPoint] = useState<Vec2 | null>(null);
   const [draggingFurnitureId, setDraggingFurnitureId] = useState<string | null>(null);
+  const [windowDrag, setWindowDrag] = useState<{
+    wallId: string;
+    startOffset: number;
+    endOffset: number;
+  } | null>(null);
 
   useEffect(() => {
-    if (!draggingFurnitureId) return;
+    if (!draggingFurnitureId && !windowDrag) return;
     const onWinUp = () => {
-      setDraggingFurnitureId(null);
+      if (draggingFurnitureId) {
+        setDraggingFurnitureId(null);
+      }
+      if (windowDrag) {
+        const wall = project?.building.walls.find((w) => w.id === windowDrag.wallId);
+        if (wall) {
+          const len = wallLength(wall.start, wall.end);
+          const span = Math.abs(windowDrag.endOffset - windowDrag.startOffset) * len;
+          const centerOffset = (windowDrag.startOffset + windowDrag.endOffset) / 2;
+          // Single click (< 0.25m drag) places standard 1.45m window; drag stretches to exact width!
+          const finalWidth = span >= 0.25 ? Math.max(0.6, Math.min(len - 0.28, span)) : 1.45;
+          addOpeningToWall(wall.id, 'window', centerOffset, finalWidth);
+        }
+        setWindowDrag(null);
+      }
       setIsDraggingObject(false);
     };
     window.addEventListener('pointerup', onWinUp);
     return () => window.removeEventListener('pointerup', onWinUp);
-  }, [draggingFurnitureId, setIsDraggingObject]);
+  }, [draggingFurnitureId, windowDrag, project, addOpeningToWall, setIsDraggingObject]);
 
   if (!project) return null;
 
@@ -496,9 +515,13 @@ const SceneContent: React.FC = () => {
       });
       return;
     }
-    if (activeTool === 'door' || activeTool === 'window') {
+    if (activeTool === 'door') {
       const { offset } = projectPointOntoWall([e.point.x, e.point.z], wall);
-      addOpeningToWall(wall.id, activeTool, offset);
+      addOpeningToWall(wall.id, 'door', offset);
+      return;
+    }
+    if (activeTool === 'window') {
+      // Handled by drag-to-stretch pointerdown/pointerup so click & drag both work seamlessly
       return;
     }
     if (activeTool === 'wall') {
@@ -521,6 +544,21 @@ const SceneContent: React.FC = () => {
       return;
     }
     setSelection({ kind: 'wall', id: wall.id });
+  };
+
+  const handleWallPointerDown = (e: ThreeEvent<PointerEvent>, wall: WallSegment) => {
+    if (activeTool !== 'window') return;
+    e.stopPropagation();
+    const { offset } = projectPointOntoWall([e.point.x, e.point.z], wall);
+    setWindowDrag({ wallId: wall.id, startOffset: offset, endOffset: offset });
+    setIsDraggingObject(true);
+  };
+
+  const handleWallPointerMove = (e: ThreeEvent<PointerEvent>, wall: WallSegment) => {
+    if (!windowDrag || windowDrag.wallId !== wall.id) return;
+    e.stopPropagation();
+    const { offset } = projectPointOntoWall([e.point.x, e.point.z], wall);
+    setWindowDrag((prev) => (prev ? { ...prev, endOffset: offset } : null));
   };
 
   const handleOpeningClick = (
@@ -683,9 +721,44 @@ const SceneContent: React.FC = () => {
           }
           wallViewMode={building.exterior.roofVisible ? 'full' : wallViewMode}
           onWallClick={handleWallClick}
+          onWallPointerDown={handleWallPointerDown}
+          onWallPointerMove={handleWallPointerMove}
           onOpeningClick={handleOpeningClick}
         />
       ))}
+
+      {/* Live Drag-to-Stretch Window Preview on Wall */}
+      {windowDrag && (() => {
+        const w = building.walls.find((x) => x.id === windowDrag.wallId);
+        if (!w) return null;
+        const len = wallLength(w.start, w.end);
+        const ang = wallAngle(w.start, w.end);
+        const midX = (w.start[0] + w.end[0]) / 2;
+        const midZ = (w.start[1] + w.end[1]) / 2;
+        const span = Math.abs(windowDrag.endOffset - windowDrag.startOffset) * len;
+        const previewW = span >= 0.25 ? Math.max(0.6, Math.min(len - 0.28, span)) : 1.45;
+        const centerOffset = (windowDrag.startOffset + windowDrag.endOffset) / 2;
+        const localX = centerOffset * len - len / 2;
+        return (
+          <group position={[midX, 0, midZ]} rotation={[0, -ang, 0]}>
+            <mesh position={[localX, 0.85 + 1.35 / 2, 0]}>
+              <boxGeometry args={[previewW, 1.35, w.thickness + 0.08]} />
+              <meshStandardMaterial
+                color="#89B4D4"
+                emissive="#649073"
+                emissiveIntensity={0.35}
+                transparent
+                opacity={0.62}
+              />
+            </mesh>
+            <Html center position={[localX, 2.55, 0]} style={{ pointerEvents: 'none' }}>
+              <div className="px-2.5 py-0.5 rounded-full bg-charcoal-800/90 text-cream-50 text-xs font-semibold whitespace-nowrap shadow-pill">
+                {previewW.toFixed(2)} m × 1.35 m
+              </div>
+            </Html>
+          </group>
+        );
+      })()}
 
       {/* Placed Furniture */}
       {building.furniture.map((item) => (

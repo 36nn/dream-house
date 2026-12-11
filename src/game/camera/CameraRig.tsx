@@ -10,6 +10,7 @@ export const CameraRig: React.FC = () => {
   const { camera } = useThree();
   const cameraMode = useGameStore((s) => s.cameraMode);
   const cameraCommand = useGameStore((s) => s.cameraCommand);
+  const isDraggingObject = useGameStore((s) => s.isDraggingObject);
 
   const desiredPos = useRef<THREE.Vector3 | null>(null);
   const desiredTarget = useRef<THREE.Vector3 | null>(null);
@@ -67,6 +68,7 @@ export const CameraRig: React.FC = () => {
     <OrbitControls
       ref={controlsRef}
       makeDefault
+      enabled={!isDraggingObject}
       enableDamping
       dampingFactor={0.08}
       minDistance={3.5}
