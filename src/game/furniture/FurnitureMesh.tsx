@@ -4,6 +4,7 @@ import { ThreeEvent } from '@react-three/fiber';
 import { PlacedFurniture } from '../../types/game';
 import { getCatalogItem } from '../assets/catalog';
 import { renderExtraFurnitureModel } from './modelsExtra';
+import { renderApplianceFurnitureModel } from './modelsAppliances';
 
 interface FurnitureMeshProps {
   item: PlacedFurniture;
@@ -823,14 +824,17 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
         );
 
       default: {
-        const extra = renderExtraFurnitureModel({
+        const extraProps = {
           modelType: def.modelType,
           mainColor,
           accentColor,
           matProps,
           isPreview,
           lightOn: item.lightOn !== false,
-        });
+        };
+        const extra =
+          renderExtraFurnitureModel(extraProps) ??
+          renderApplianceFurnitureModel(extraProps);
         if (extra) return extra;
         return (
           <RoundedBox args={def.dimensions} radius={0.06} position={[0, def.dimensions[1] / 2, 0]} castShadow receiveShadow>
