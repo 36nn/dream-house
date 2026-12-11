@@ -9,11 +9,13 @@ import { RoomFloorMesh } from '../rooms/RoomFloorMesh';
 import { FurnitureMesh } from '../furniture/FurnitureMesh';
 import {
   clampToPlot,
+  findCollidingFurniture,
   projectPointOntoWall,
   snapPoint,
   wallAngle,
   wallLength,
 } from '../building/geometry';
+import { getTranslations } from '../../i18n/translations';
 import { getCatalogItem } from '../assets/catalog';
 import { LightingMood, PlotType, Vec2, WallSegment } from '../../types/game';
 
@@ -798,12 +800,22 @@ const SceneContent: React.FC = () => {
       <RoofOverlay />
 
       {/* Live Wall Drawing Preview */}
-      {activeTool === 'wall' && hoverPoint && (
+      {activeTool === 'wall' && hoverPoint && (() => {
+        const wallBlocked =
+          wallDrawStart && wallPreviewLen > 0.15
+            ? Boolean(findCollidingFurniture(wallDrawStart, hoverPoint, building.furniture, 0.22))
+            : false;
+        const t = getTranslations(settings.language ?? 'ru');
+        return (
         <group>
           {/* Cursor snap dot */}
           <mesh position={[hoverPoint[0], 0.06, hoverPoint[1]]}>
             <cylinderGeometry args={[0.12, 0.12, 0.08, 16]} />
-            <meshStandardMaterial color="#558265" emissive="#558265" emissiveIntensity={0.4} />
+            <meshStandardMaterial
+              color={wallBlocked ? '#D95E52' : '#558265'}
+              emissive={wallBlocked ? '#D95E52' : '#558265'}
+              emissiveIntensity={0.4}
+            />
           </mesh>
           {wallDrawStart && wallPreviewLen > 0.15 && (
             <group
@@ -817,21 +829,28 @@ const SceneContent: React.FC = () => {
               <mesh>
                 <boxGeometry args={[wallPreviewLen, 2.8, 0.22]} />
                 <meshStandardMaterial
-                  color="#649073"
+                  color={wallBlocked ? '#D95E52' : '#649073'}
                   transparent
-                  opacity={0.48}
+                  opacity={0.52}
                   roughness={0.8}
                 />
               </mesh>
               <Html center position={[0, 1.7, 0]} style={{ pointerEvents: 'none' }}>
-                <div className="px-2 py-0.5 rounded-full bg-charcoal-800/90 text-cream-50 text-xs font-semibold whitespace-nowrap shadow-pill">
-                  {wallPreviewLen.toFixed(1)} m
+                <div
+                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shadow-pill ${
+                    wallBlocked
+                      ? 'bg-red-600 text-white'
+                      : 'bg-charcoal-800/90 text-cream-50'
+                  }`}
+                >
+                  {wallBlocked ? t.wallBlockedLabel : `${wallPreviewLen.toFixed(1)} m`}
                 </div>
               </Html>
             </group>
           )}
         </group>
-      )}
+        );
+      })()}
 
       {/* Live Manual Floor Rectangle Preview */}
       {activeTool === 'floor' && hoverPoint && (

@@ -23,6 +23,7 @@ import { getCatalogItem } from '../game/assets/catalog';
 import {
   canPlaceOpeningOnWall,
   createDefaultOpening,
+  findCollidingFurniture,
   wallLength,
 } from '../game/building/geometry';
 import { detectRoomsFromWalls } from '../game/rooms/roomDetector';
@@ -434,6 +435,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       get().showToast(getTranslations(get().settings.language).toastWallTooShort);
       return;
     }
+    const proj = get().currentProject;
+    if (proj) {
+      const blocker = findCollidingFurniture(start, end, proj.building.furniture, 0.22);
+      if (blocker) {
+        get().showToast(getTranslations(get().settings.language).toastWallBlockedByFurniture);
+        return;
+      }
+    }
     const { activeFloor, selectedMaterialId, selectedColor } = get();
     const newWall: WallSegment = {
       id: `wall_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -468,17 +477,27 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   moveWall: (wallId, dx, dz) => {
+    const proj = get().currentProject;
+    if (!proj) return;
+    const existing = proj.building.walls.find((x) => x.id === wallId);
+    if (!existing) return;
+    const nextStart: Vec2 = [
+      Math.round((existing.start[0] + dx) * 100) / 100,
+      Math.round((existing.start[1] + dz) * 100) / 100,
+    ];
+    const nextEnd: Vec2 = [
+      Math.round((existing.end[0] + dx) * 100) / 100,
+      Math.round((existing.end[1] + dz) * 100) / 100,
+    ];
+    if (findCollidingFurniture(nextStart, nextEnd, proj.building.furniture, existing.thickness)) {
+      get().showToast(getTranslations(get().settings.language).toastWallBlockedByFurniture);
+      return;
+    }
     get().commitBuildingMutation((draft) => {
       const w = draft.walls.find((x) => x.id === wallId);
       if (!w) return;
-      w.start = [
-        Math.round((w.start[0] + dx) * 100) / 100,
-        Math.round((w.start[1] + dz) * 100) / 100,
-      ];
-      w.end = [
-        Math.round((w.end[0] + dx) * 100) / 100,
-        Math.round((w.end[1] + dz) * 100) / 100,
-      ];
+      w.start = nextStart;
+      w.end = nextEnd;
       draft.rooms = detectRoomsFromWalls(draft.walls, draft.rooms, w.floorIndex);
     });
   },
@@ -499,11 +518,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
     if (!proj) return false;
     const wall = proj.building.walls.find((w) => w.id === wallId);
     if (!wall) return false;
+    const len = wallLength(wall.start, wall.end);
+    const maxW = len - 0.28;
+    if (maxW < 0.55) {
+      get().showToast(getTranslations(get().settings.language).toastOpeningTooBig);
+      return false;
+    }
     const op = createDefaultOpening(type, offset);
     if (customWidth && customWidth >= 0.55) {
-      op.width = Math.round(customWidth * 20) / 20;
+      op.width = Math.min(maxW, Math.round(customWidth * 20) / 20);
+    } else if (op.width > maxW) {
+      op.width = Math.round(maxW * 20) / 20;
     }
-    if (!canPlaceOpeningOnWall(wall, offset, op.width)) {
+    // Clamp height to fit inside wall height
+    if (op.sillHeight + op.height > wall.height - 0.12) {
+      op.height = Math.max(0.5, wall.height - op.sillHeight - 0.12);
+    }
+    // Clamp offset so opening never protrudes past wall ends
+    const minOff = (op.width / 2 + 0.14) / len;
+    const maxOff = 1 - minOff;
+    op.offset = Math.max(minOff, Math.min(maxOff, offset));
+
+    if (!canPlaceOpeningOnWall(wall, op.offset, op.width)) {
       get().showToast(getTranslations(get().settings.language).toastNoWallSpace);
       return false;
     }
@@ -518,12 +554,43 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   updateOpening: (wallId, openingId, patch) => {
+    const proj = get().currentProject;
+    if (!proj) return;
+    const wall = proj.building.walls.find((w) => w.id === wallId);
+    if (!wall) return;
+    const existing = wall.openings.find((o) => o.id === openingId);
+    if (!existing) return;
+
+    const len = wallLength(wall.start, wall.end);
+    const maxW = Math.max(0.55, len - 0.28);
+    const nextWidth = Math.max(0.55, Math.min(maxW, patch.width ?? existing.width));
+    const minOff = Math.min(0.5, (nextWidth / 2 + 0.14) / Math.max(0.1, len));
+    const maxOff = Math.max(0.5, 1 - minOff);
+    const nextOffset = Math.max(minOff, Math.min(maxOff, patch.offset ?? existing.offset));
+
+    const nextSill = Math.max(
+      existing.type === 'door' ? 0 : 0.1,
+      Math.min(wall.height - 0.65, patch.sillHeight ?? existing.sillHeight)
+    );
+    const maxH = Math.max(0.5, wall.height - nextSill - 0.12);
+    const nextHeight = Math.max(0.5, Math.min(maxH, patch.height ?? existing.height));
+
+    if (!canPlaceOpeningOnWall(wall, nextOffset, nextWidth, openingId)) {
+      get().showToast(getTranslations(get().settings.language).toastOpeningTooBig);
+      return;
+    }
+
     get().commitBuildingMutation((draft) => {
-      const wall = draft.walls.find((w) => w.id === wallId);
-      if (!wall) return;
-      const op = wall.openings.find((o) => o.id === openingId);
+      const tw = draft.walls.find((w) => w.id === wallId);
+      if (!tw) return;
+      const op = tw.openings.find((o) => o.id === openingId);
       if (!op) return;
-      Object.assign(op, patch);
+      Object.assign(op, patch, {
+        width: Math.round(nextWidth * 20) / 20,
+        offset: nextOffset,
+        sillHeight: Math.round(nextSill * 20) / 20,
+        height: Math.round(nextHeight * 20) / 20,
+      });
     });
   },
 

@@ -220,7 +220,18 @@ export const RightPropertiesPanel: React.FC = () => {
       )}
 
       {/* OPENING INSPECTOR */}
-      {selectedOpening && selectedOpeningWall && (
+      {selectedOpening && selectedOpeningWall && (() => {
+        const wLen = wallLength(selectedOpeningWall.start, selectedOpeningWall.end);
+        const maxOpW = Math.max(0.6, Math.round((wLen - 0.28) * 20) / 20);
+        const maxOpH = Math.max(
+          0.5,
+          Math.round((selectedOpeningWall.height - selectedOpening.sillHeight - 0.12) * 20) / 20
+        );
+        const maxSill = Math.max(
+          0.1,
+          Math.round((selectedOpeningWall.height - selectedOpening.height - 0.12) * 20) / 20
+        );
+        return (
         <div className="space-y-3 text-xs">
           <div>
             <div className="flex justify-between mb-1">
@@ -230,9 +241,9 @@ export const RightPropertiesPanel: React.FC = () => {
             <input
               type="range"
               min={0.6}
-              max={4.5}
+              max={maxOpW}
               step={0.05}
-              value={selectedOpening.width}
+              value={Math.min(selectedOpening.width, maxOpW)}
               onChange={(e) =>
                 updateOpening(selectedOpeningWall.id, selectedOpening.id, {
                   width: parseFloat(e.target.value),
@@ -252,9 +263,9 @@ export const RightPropertiesPanel: React.FC = () => {
                 <input
                   type="range"
                   min={0.5}
-                  max={2.3}
+                  max={maxOpH}
                   step={0.05}
-                  value={selectedOpening.height}
+                  value={Math.min(selectedOpening.height, maxOpH)}
                   onChange={(e) =>
                     updateOpening(selectedOpeningWall.id, selectedOpening.id, {
                       height: parseFloat(e.target.value),
@@ -272,9 +283,9 @@ export const RightPropertiesPanel: React.FC = () => {
                 <input
                   type="range"
                   min={0.1}
-                  max={1.5}
+                  max={maxSill}
                   step={0.05}
-                  value={selectedOpening.sillHeight}
+                  value={Math.min(selectedOpening.sillHeight, maxSill)}
                   onChange={(e) =>
                     updateOpening(selectedOpeningWall.id, selectedOpening.id, {
                       sillHeight: parseFloat(e.target.value),
@@ -293,8 +304,8 @@ export const RightPropertiesPanel: React.FC = () => {
             </div>
             <input
               type="range"
-              min={0.15}
-              max={0.85}
+              min={0.1}
+              max={0.9}
               step={0.02}
               value={selectedOpening.offset}
               onChange={(e) =>
@@ -339,7 +350,8 @@ export const RightPropertiesPanel: React.FC = () => {
             {selectedOpening.type === 'door' ? t.removeDoor : t.removeWindow}
           </button>
         </div>
-      )}
+        );
+      })()}
 
       {/* ROOM INSPECTOR */}
       {selectedRoom && (

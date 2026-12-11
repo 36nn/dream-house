@@ -1,4 +1,5 @@
-import { Vec2, WallOpening, WallSegment } from '../../types/game';
+import { PlacedFurniture, Vec2, WallOpening, WallSegment } from '../../types/game';
+import { getCatalogItem } from '../assets/catalog';
 
 export function snapValue(val: number, gridSize: number, enabled: boolean): number {
   if (!enabled || gridSize <= 0) return Math.round(val * 100) / 100;
@@ -196,4 +197,52 @@ export function createDefaultOpening(
     style: 'curtain',
     price: 220,
   };
+}
+
+/**
+ * Checks whether a wall segment (start -> end) intersects any placed non-rug furniture item.
+ * Returns the first colliding furniture item, or null if clear.
+ */
+export function findCollidingFurniture(
+  start: Vec2,
+  end: Vec2,
+  furniture: PlacedFurniture[],
+  wallThickness = 0.22
+): PlacedFurniture | null {
+  const ax = start[0];
+  const az = start[1];
+  const bx = end[0];
+  const bz = end[1];
+  const dx = bx - ax;
+  const dz = bz - az;
+  const lenSq = dx * dx + dz * dz;
+  if (lenSq < 1e-5) return null;
+
+  for (const item of furniture) {
+    const def = getCatalogItem(item.catalogId);
+    if (!def || def.isRug) continue;
+
+    // Project furniture center onto wall segment
+    const fx = item.position[0];
+    const fz = item.position[2];
+    const t = Math.max(0, Math.min(1, ((fx - ax) * dx + (fz - az) * dz) / lenSq));
+    const px = ax + t * dx;
+    const pz = az + t * dz;
+
+    // Transform closest point into furniture's local rotated XZ frame for accurate OBB test
+    const cos = Math.cos(-item.rotationY);
+    const sin = Math.sin(-item.rotationY);
+    const relX = px - fx;
+    const relZ = pz - fz;
+    const localX = relX * cos - relZ * sin;
+    const localZ = relX * sin + relZ * cos;
+
+    const halfW = (def.dimensions[0] * item.scale) / 2 + wallThickness / 2 - 0.06;
+    const halfD = (def.dimensions[2] * item.scale) / 2 + wallThickness / 2 - 0.06;
+
+    if (Math.abs(localX) < halfW && Math.abs(localZ) < halfD) {
+      return item;
+    }
+  }
+  return null;
 }
