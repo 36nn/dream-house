@@ -201,29 +201,46 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
       case 'tv_media_wall':
         return (
           <group>
-            {/* Left & right bookshelves */}
+            {/* Left & right open bookshelves with real recessed cubbies (zero Z-fighting!) */}
             {[-0.86, 0.86].map((sx, i) => (
               <group key={i} position={[sx, 0, 0]}>
-                <RoundedBox args={[0.66, 1.85, 0.42]} radius={0.03} position={[0, 0.925, 0]} castShadow receiveShadow>
+                {/* Back panel */}
+                <RoundedBox args={[0.64, 1.85, 0.06]} radius={0.015} position={[0, 0.925, -0.18]} castShadow receiveShadow>
                   <meshStandardMaterial color={mainColor} {...matProps} />
                 </RoundedBox>
-                {/* Colorful cozy books */}
-                {[0.55, 1.05, 1.45].map((by, j) => (
-                  <group key={j} position={[0, by, 0.12]}>
+                {/* Left & right vertical sides */}
+                <RoundedBox args={[0.055, 1.85, 0.42]} radius={0.015} position={[-0.3, 0.925, 0]} castShadow receiveShadow>
+                  <meshStandardMaterial color={mainColor} {...matProps} />
+                </RoundedBox>
+                <RoundedBox args={[0.055, 1.85, 0.42]} radius={0.015} position={[0.3, 0.925, 0]} castShadow receiveShadow>
+                  <meshStandardMaterial color={mainColor} {...matProps} />
+                </RoundedBox>
+                {/* Bottom closed cabinet & horizontal shelves */}
+                <RoundedBox args={[0.58, 0.42, 0.4]} radius={0.02} position={[0, 0.21, 0]} castShadow receiveShadow>
+                  <meshStandardMaterial color={mainColor} {...matProps} />
+                </RoundedBox>
+                {[0.86, 1.32, 1.82].map((sy, sIdx) => (
+                  <RoundedBox key={sIdx} args={[0.58, 0.045, 0.4]} radius={0.01} position={[0, sy, 0]} castShadow receiveShadow>
+                    <meshStandardMaterial color={mainColor} {...matProps} />
+                  </RoundedBox>
+                ))}
+                {/* Colorful cozy books sitting cleanly INSIDE open shelves */}
+                {[0.56, 1.02, 1.48].map((by, j) => (
+                  <group key={j} position={[0, by, 0.02]}>
                     <mesh position={[-0.18, 0, 0]} castShadow>
-                      <boxGeometry args={[0.07, 0.24, 0.18]} />
+                      <boxGeometry args={[0.065, 0.24, 0.22]} />
                       <meshStandardMaterial color="#7D8EC4" roughness={0.8} />
                     </mesh>
-                    <mesh position={[-0.08, -0.02, 0]} castShadow>
-                      <boxGeometry args={[0.07, 0.2, 0.18]} />
+                    <mesh position={[-0.09, -0.02, 0.01]} castShadow>
+                      <boxGeometry args={[0.065, 0.2, 0.2]} />
                       <meshStandardMaterial color="#D9865B" roughness={0.8} />
                     </mesh>
-                    <mesh position={[0.02, 0.01, 0]} castShadow>
-                      <boxGeometry args={[0.07, 0.26, 0.18]} />
+                    <mesh position={[0.0, 0.01, -0.01]} castShadow>
+                      <boxGeometry args={[0.065, 0.26, 0.22]} />
                       <meshStandardMaterial color="#649073" roughness={0.8} />
                     </mesh>
-                    <mesh position={[0.14, -0.03, 0]} castShadow>
-                      <boxGeometry args={[0.12, 0.18, 0.18]} />
+                    <mesh position={[0.14, -0.02, 0.01]} castShadow>
+                      <boxGeometry args={[0.15, 0.2, 0.22]} />
                       <meshStandardMaterial color="#EFE7DC" roughness={0.8} />
                     </mesh>
                   </group>
@@ -231,18 +248,18 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
               </group>
             ))}
             {/* Center low console */}
-            <RoundedBox args={[1.1, 0.56, 0.44]} radius={0.03} position={[0, 0.28, 0]} castShadow receiveShadow>
+            <RoundedBox args={[1.08, 0.56, 0.44]} radius={0.03} position={[0, 0.28, 0]} castShadow receiveShadow>
               <meshStandardMaterial color={mainColor} {...matProps} />
             </RoundedBox>
             {/* Upper bridge */}
-            <RoundedBox args={[1.1, 0.34, 0.42]} radius={0.03} position={[0, 1.68, 0]} castShadow receiveShadow>
+            <RoundedBox args={[1.08, 0.32, 0.42]} radius={0.03} position={[0, 1.69, 0]} castShadow receiveShadow>
               <meshStandardMaterial color={mainColor} {...matProps} />
             </RoundedBox>
             {/* TV frame & screen */}
             <RoundedBox args={[0.96, 0.62, 0.06]} radius={0.02} position={[0, 1.02, 0.05]} castShadow>
               <meshStandardMaterial color={accentColor} roughness={0.4} />
             </RoundedBox>
-            <mesh position={[0, 1.02, 0.085]}>
+            <mesh position={[0, 1.02, 0.086]}>
               <planeGeometry args={[0.88, 0.54]} />
               <meshStandardMaterial color="#E6DFD6" roughness={0.25} />
             </mesh>
@@ -760,22 +777,36 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
       case 'bookshelf_tall':
         return (
           <group>
-            <RoundedBox args={[0.9, 1.82, 0.38]} radius={0.03} position={[0, 0.91, 0]} castShadow receiveShadow>
+            {/* Back panel */}
+            <RoundedBox args={[0.88, 1.82, 0.05]} radius={0.015} position={[0, 0.91, -0.16]} castShadow receiveShadow>
               <meshStandardMaterial color={mainColor} {...matProps} />
             </RoundedBox>
-            {/* Books & storage boxes */}
-            {[0.42, 0.9, 1.38].map((sy, i) => (
-              <group key={i} position={[0, sy, 0.12]}>
-                <mesh position={[-0.24, 0, 0]} castShadow>
-                  <boxGeometry args={[0.1, 0.26, 0.16]} />
+            {/* Side panels */}
+            <RoundedBox args={[0.055, 1.82, 0.38]} radius={0.015} position={[-0.42, 0.91, 0]} castShadow receiveShadow>
+              <meshStandardMaterial color={mainColor} {...matProps} />
+            </RoundedBox>
+            <RoundedBox args={[0.055, 1.82, 0.38]} radius={0.015} position={[0.42, 0.91, 0]} castShadow receiveShadow>
+              <meshStandardMaterial color={mainColor} {...matProps} />
+            </RoundedBox>
+            {/* Horizontal shelves */}
+            {[0.04, 0.48, 0.92, 1.36, 1.79].map((sy, i) => (
+              <RoundedBox key={i} args={[0.8, 0.045, 0.36]} radius={0.01} position={[0, sy, 0]} castShadow receiveShadow>
+                <meshStandardMaterial color={mainColor} {...matProps} />
+              </RoundedBox>
+            ))}
+            {/* Books & storage boxes cleanly inside open shelves */}
+            {[0.64, 1.08, 1.52].map((sy, i) => (
+              <group key={i} position={[0, sy, 0.02]}>
+                <mesh position={[-0.26, 0, 0]} castShadow>
+                  <boxGeometry args={[0.09, 0.26, 0.22]} />
                   <meshStandardMaterial color={accentColor} roughness={0.8} />
                 </mesh>
-                <mesh position={[-0.1, -0.02, 0]} castShadow>
-                  <boxGeometry args={[0.1, 0.22, 0.16]} />
+                <mesh position={[-0.14, -0.02, 0.01]} castShadow>
+                  <boxGeometry args={[0.09, 0.22, 0.2]} />
                   <meshStandardMaterial color="#D9865B" roughness={0.8} />
                 </mesh>
-                <mesh position={[0.14, 0, 0]} castShadow>
-                  <boxGeometry args={[0.26, 0.24, 0.18]} />
+                <mesh position={[0.14, -0.01, 0.01]} castShadow>
+                  <boxGeometry args={[0.28, 0.24, 0.24]} />
                   <meshStandardMaterial color="#EFE7DC" roughness={0.85} />
                 </mesh>
               </group>
