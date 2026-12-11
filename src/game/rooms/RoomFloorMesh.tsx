@@ -56,8 +56,9 @@ export const RoomFloorMesh: React.FC<RoomFloorMeshProps> = ({
       onClick={(e) => onSelect(e, room)}
     >
       <meshStandardMaterial
+        key={texture ? 'tex' : 'solid'}
         color={texture ? '#FFFFFF' : room.floorColor}
-        map={texture ?? undefined}
+        map={texture}
         roughness={matDef.roughness}
         metalness={matDef.metalness}
         emissive={selected ? '#649073' : '#000000'}

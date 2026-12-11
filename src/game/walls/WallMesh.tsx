@@ -140,8 +140,9 @@ export const WallMesh: React.FC<WallMeshProps> = ({
           onPointerMove={(e) => onWallPointerMove?.(e, wall)}
         >
           <meshStandardMaterial
+            key={texture ? 'tex' : 'solid'}
             color={texture ? '#FFFFFF' : wall.interiorColor}
-            map={texture ?? undefined}
+            map={texture}
             roughness={matDef.roughness}
             metalness={matDef.metalness}
             emissive={selected ? '#558265' : '#000000'}

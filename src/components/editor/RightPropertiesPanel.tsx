@@ -569,8 +569,8 @@ export const RightPropertiesPanel: React.FC = () => {
       {!selection && activeTool === 'paint' && (
         <div className="space-y-2 text-xs">
           <span className="text-charcoal-600 block">{t.brushSurface}</span>
-          <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
-            {[...wallMaterials.slice(0, 4), ...floorMaterials.slice(0, 4)].map((m) => (
+          <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto">
+            {[...wallMaterials, ...floorMaterials].map((m) => (
               <button
                 key={m.id}
                 onClick={() => {
