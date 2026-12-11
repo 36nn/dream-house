@@ -27,17 +27,17 @@ export const OpeningMesh: React.FC<OpeningMeshProps> = ({
   if (opening.type === 'door') {
     return (
       <group position={[x, y, 0]} onClick={onSelect}>
-        {/* Outer frame */}
-        <mesh position={[-w / 2 + frameT / 2, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[frameT, h, depth]} />
+        {/* Outer frame (side jambs stop cleanly under lintel to prevent corner Z-fighting) */}
+        <mesh position={[-w / 2 + frameT / 2, -frameT / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[frameT, h - frameT, depth - 0.004]} />
           <meshStandardMaterial color="#F3ECE2" roughness={0.7} />
         </mesh>
-        <mesh position={[w / 2 - frameT / 2, 0, 0]} castShadow receiveShadow>
-          <boxGeometry args={[frameT, h, depth]} />
+        <mesh position={[w / 2 - frameT / 2, -frameT / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[frameT, h - frameT, depth - 0.004]} />
           <meshStandardMaterial color="#F3ECE2" roughness={0.7} />
         </mesh>
         <mesh position={[0, h / 2 - frameT / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[w, frameT, depth]} />
+          <boxGeometry args={[w + 0.004, frameT, depth]} />
           <meshStandardMaterial color="#F3ECE2" roughness={0.7} />
         </mesh>
 
@@ -78,9 +78,9 @@ export const OpeningMesh: React.FC<OpeningMeshProps> = ({
   // Cozy Window with wooden sill, mullions, glass, and optional soft curtains
   return (
     <group position={[x, y, 0]} onClick={onSelect}>
-      {/* Frame perimeter */}
+      {/* Frame perimeter (jambs inset between top & sill so zero faces overlap) */}
       <mesh position={[-w / 2 + frameT / 2, 0, 0]} castShadow receiveShadow>
-        <boxGeometry args={[frameT, h, depth]} />
+        <boxGeometry args={[frameT, h - frameT * 2, depth - 0.004]} />
         <meshStandardMaterial
           color={opening.frameColor}
           roughness={0.65}
@@ -89,11 +89,11 @@ export const OpeningMesh: React.FC<OpeningMeshProps> = ({
         />
       </mesh>
       <mesh position={[w / 2 - frameT / 2, 0, 0]} castShadow receiveShadow>
-        <boxGeometry args={[frameT, h, depth]} />
+        <boxGeometry args={[frameT, h - frameT * 2, depth - 0.004]} />
         <meshStandardMaterial color={opening.frameColor} roughness={0.65} />
       </mesh>
       <mesh position={[0, h / 2 - frameT / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, frameT, depth]} />
+        <boxGeometry args={[w + 0.004, frameT, depth]} />
         <meshStandardMaterial color={opening.frameColor} roughness={0.65} />
       </mesh>
       {/* Extended cozy windowsill */}
@@ -102,13 +102,13 @@ export const OpeningMesh: React.FC<OpeningMeshProps> = ({
         <meshStandardMaterial color={opening.frameColor} roughness={0.65} />
       </mesh>
 
-      {/* Mullions (crossbars) */}
+      {/* Mullions (distinct Z depths so crosshair never Z-fights) */}
       <mesh position={[0, 0, 0]} castShadow>
-        <boxGeometry args={[0.04, h - frameT * 2, 0.04]} />
+        <boxGeometry args={[0.04, h - frameT * 2, 0.044]} />
         <meshStandardMaterial color={opening.frameColor} roughness={0.65} />
       </mesh>
       <mesh position={[0, 0, 0]} castShadow>
-        <boxGeometry args={[w - frameT * 2, 0.04, 0.04]} />
+        <boxGeometry args={[w - frameT * 2, 0.04, 0.036]} />
         <meshStandardMaterial color={opening.frameColor} roughness={0.65} />
       </mesh>
 

@@ -51,7 +51,7 @@ export const RoomFloorMesh: React.FC<RoomFloorMeshProps> = ({
     <mesh
       geometry={geometry}
       rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, 0.015, 0]}
+      position={[0, 0.024, 0]}
       receiveShadow
       onClick={(e) => onSelect(e, room)}
     >
@@ -62,6 +62,9 @@ export const RoomFloorMesh: React.FC<RoomFloorMeshProps> = ({
         metalness={matDef.metalness}
         emissive={selected ? '#649073' : '#000000'}
         emissiveIntensity={selected ? 0.16 : 0}
+        polygonOffset
+        polygonOffsetFactor={-1}
+        polygonOffsetUnits={-1}
       />
     </mesh>
   );

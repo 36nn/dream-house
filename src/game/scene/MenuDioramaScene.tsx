@@ -20,8 +20,8 @@ const DioramaModel: React.FC = () => {
 
   return (
     <group ref={groupRef} position={[1.4, -0.4, 0]}>
-      {/* Cozy rounded diorama base */}
-      <RoundedBox args={[9.4, 0.36, 7.8]} radius={0.14} position={[0, -0.18, 0.25]} receiveShadow>
+      {/* Cozy rounded diorama base (lowered slightly below y=0 to avoid floor Z-fighting) */}
+      <RoundedBox args={[9.4, 0.36, 7.8]} radius={0.14} position={[0, -0.2, 0.25]} receiveShadow>
         <meshStandardMaterial color="#7B9B8E" roughness={0.9} />
       </RoundedBox>
 
@@ -52,7 +52,7 @@ export const MenuDioramaScene: React.FC = () => {
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: [-9.2, 8.2, 10.6], fov: 34, near: 0.1, far: 100 }}
+      camera={{ position: [-9.2, 8.2, 10.6], fov: 34, near: 0.5, far: 80 }}
       gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
     >
       <color attach="background" args={['#8EB0A5']} />

@@ -469,7 +469,7 @@ const SceneContent: React.FC = () => {
       {/* Soft Contact Shadows for cozy miniature diorama feel */}
       {settings.shadows && (
         <ContactShadows
-          position={[0, 0.005, 0]}
+          position={[0, 0.032, 0]}
           opacity={lightingMood === 'night' ? 0.25 : 0.35}
           scale={plot.width + 6}
           blur={1.8}
@@ -479,11 +479,11 @@ const SceneContent: React.FC = () => {
         />
       )}
 
-      {/* Plot Base Diorama Slab */}
+      {/* Plot Base Diorama Slab (lowered slightly below y=0 so top face never Z-fights with ground plane) */}
       <RoundedBox
         args={[plot.width + 0.6, 0.42, plot.depth + 0.6]}
         radius={0.14}
-        position={[0, -0.21, 0]}
+        position={[0, -0.23, 0]}
         receiveShadow
       >
         <meshStandardMaterial color={groundColors.edge} roughness={0.92} />
@@ -508,10 +508,10 @@ const SceneContent: React.FC = () => {
         </mesh>
       ))}
 
-      {/* Construction Grid */}
+      {/* Construction Grid (cleanly separated from ground plane) */}
       {settings.showGrid && (
         <Grid
-          position={[0, 0.008, 0]}
+          position={[0, 0.012, 0]}
           args={[plot.width, plot.depth]}
           cellSize={settings.gridSize}
           cellThickness={0.55}
@@ -673,8 +673,13 @@ export const DreamHouseScene: React.FC = () => {
       <Canvas
         shadows={shadows}
         dpr={[1, 2]}
-        camera={{ position: [-10.5, 10.5, 11.5], fov: 36, near: 0.1, far: 120 }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+        camera={{ position: [-10.5, 10.5, 11.5], fov: 36, near: 0.5, far: 90 }}
+        gl={{
+          antialias: true,
+          powerPreference: 'high-performance',
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05,
+        }}
       >
         <SceneContent />
       </Canvas>

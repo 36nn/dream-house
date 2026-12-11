@@ -56,6 +56,13 @@ export const WallMesh: React.FC<WallMeshProps> = ({
     [matDef.pattern, wall.interiorColor, len, displayHeight]
   );
 
+  // Tiny deterministic per-wall micro-offset prevents Z-fighting where two perpendicular walls meet
+  const wallHash = useMemo(() => {
+    let h = 0;
+    for (let i = 0; i < wall.id.length; i++) h = (h * 31 + wall.id.charCodeAt(i)) % 97;
+    return (h / 97) * 0.004;
+  }, [wall.id]);
+
   if (len < 0.05) return null;
 
   return (
@@ -69,7 +76,7 @@ export const WallMesh: React.FC<WallMeshProps> = ({
           receiveShadow
           onClick={(e) => onWallClick(e, wall)}
         >
-          <boxGeometry args={[p.width, p.height, wall.thickness]} />
+          <boxGeometry args={[p.width, p.height, wall.thickness - wallHash]} />
           <meshStandardMaterial
             color={texture ? '#FFFFFF' : wall.interiorColor}
             map={texture ?? undefined}
@@ -81,31 +88,55 @@ export const WallMesh: React.FC<WallMeshProps> = ({
         </mesh>
       ))}
 
-      {/* Clean architectural corner end-caps so wall joints never show gaps */}
+      {/* Clean architectural corner end-caps inset slightly so they never Z-fight with wall faces */}
       <mesh position={[-len / 2, displayHeight / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[wall.thickness, displayHeight, wall.thickness]} />
+        <boxGeometry
+          args={[
+            wall.thickness - 0.012 - wallHash,
+            displayHeight - 0.008 - wallHash,
+            wall.thickness - 0.012 - wallHash,
+          ]}
+        />
         <meshStandardMaterial
           color={wall.interiorColor}
           roughness={matDef.roughness}
         />
       </mesh>
       <mesh position={[len / 2, displayHeight / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[wall.thickness, displayHeight, wall.thickness]} />
+        <boxGeometry
+          args={[
+            wall.thickness - 0.012 - wallHash,
+            displayHeight - 0.008 - wallHash,
+            wall.thickness - 0.012 - wallHash,
+          ]}
+        />
         <meshStandardMaterial
           color={wall.interiorColor}
           roughness={matDef.roughness}
         />
       </mesh>
 
-      {/* Cozy warm cream baseboard along bottom */}
-      <mesh position={[0, 0.06, 0]} receiveShadow>
-        <boxGeometry args={[len + wall.thickness, 0.12, wall.thickness + 0.025]} />
+      {/* Cozy warm cream baseboard along bottom (sits cleanly above floor, inset from ends) */}
+      <mesh position={[0, 0.085, 0]} receiveShadow>
+        <boxGeometry
+          args={[
+            Math.max(0.05, len - 0.01),
+            0.12 - wallHash,
+            wall.thickness + 0.024 - wallHash,
+          ]}
+        />
         <meshStandardMaterial color="#EFE7DC" roughness={0.78} />
       </mesh>
 
       {/* Top cutaway cap trim */}
-      <mesh position={[0, displayHeight + 0.015, 0]} receiveShadow>
-        <boxGeometry args={[len + wall.thickness, 0.03, wall.thickness + 0.01]} />
+      <mesh position={[0, displayHeight + 0.018 + wallHash * 0.5, 0]} receiveShadow>
+        <boxGeometry
+          args={[
+            len + wall.thickness - 0.01 - wallHash,
+            0.032,
+            wall.thickness + 0.012 - wallHash,
+          ]}
+        />
         <meshStandardMaterial color="#DED5C8" roughness={0.85} />
       </mesh>
 

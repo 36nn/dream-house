@@ -3,6 +3,7 @@ import { RoundedBox } from '@react-three/drei';
 import { ThreeEvent } from '@react-three/fiber';
 import { PlacedFurniture } from '../../types/game';
 import { getCatalogItem } from '../assets/catalog';
+import { renderExtraFurnitureModel } from './modelsExtra';
 
 interface FurnitureMeshProps {
   item: PlacedFurniture;
@@ -650,13 +651,13 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
       case 'rug_cozy':
         return (
           <group>
-            <RoundedBox args={[2.46, 0.03, 1.82]} radius={0.015} position={[0, 0.02, 0]} receiveShadow>
+            <RoundedBox args={[2.46, 0.024, 1.82]} radius={0.012} position={[0, 0.042, 0]} receiveShadow>
               <meshStandardMaterial color={mainColor} {...matProps} roughness={0.96} />
             </RoundedBox>
-            <RoundedBox args={[2.08, 0.032, 1.44]} radius={0.01} position={[0, 0.022, 0]} receiveShadow>
+            <RoundedBox args={[2.08, 0.014, 1.44]} radius={0.006} position={[0, 0.056, 0]} receiveShadow>
               <meshStandardMaterial color={accentColor} roughness={0.96} transparent={transparent} opacity={opacity} />
             </RoundedBox>
-            <RoundedBox args={[1.82, 0.034, 1.18]} radius={0.01} position={[0, 0.024, 0]} receiveShadow>
+            <RoundedBox args={[1.82, 0.012, 1.18]} radius={0.005} position={[0, 0.066, 0]} receiveShadow>
               <meshStandardMaterial color={mainColor} {...matProps} roughness={0.96} />
             </RoundedBox>
           </group>
@@ -665,16 +666,16 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
       case 'rug_modern':
         return (
           <group>
-            <RoundedBox args={[2.38, 0.03, 1.78]} radius={0.015} position={[0, 0.02, 0]} receiveShadow>
+            <RoundedBox args={[2.38, 0.024, 1.78]} radius={0.012} position={[0, 0.042, 0]} receiveShadow>
               <meshStandardMaterial color={mainColor} {...matProps} roughness={0.96} />
             </RoundedBox>
-            <RoundedBox args={[1.95, 0.033, 1.38]} radius={0.01} position={[0, 0.023, 0]} receiveShadow>
+            <RoundedBox args={[1.95, 0.014, 1.38]} radius={0.006} position={[0, 0.056, 0]} receiveShadow>
               <meshStandardMaterial color="#F4EFE8" roughness={0.96} transparent={transparent} opacity={opacity} />
             </RoundedBox>
             {/* Geometric color tiles */}
             {[-0.55, 0, 0.55].map((gx, i) =>
               [-0.32, 0.32].map((gz, j) => (
-                <mesh key={`${i}_${j}`} position={[gx, 0.042, gz]} receiveShadow>
+                <mesh key={`${i}_${j}`} position={[gx, 0.068, gz]} receiveShadow>
                   <cylinderGeometry args={[0.2, 0.2, 0.008, 6]} />
                   <meshStandardMaterial
                     color={(i + j) % 2 === 0 ? accentColor : mainColor}
@@ -821,12 +822,22 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
           </group>
         );
 
-      default:
+      default: {
+        const extra = renderExtraFurnitureModel({
+          modelType: def.modelType,
+          mainColor,
+          accentColor,
+          matProps,
+          isPreview,
+          lightOn: item.lightOn !== false,
+        });
+        if (extra) return extra;
         return (
           <RoundedBox args={def.dimensions} radius={0.06} position={[0, def.dimensions[1] / 2, 0]} castShadow receiveShadow>
             <meshStandardMaterial color={mainColor} {...matProps} />
           </RoundedBox>
         );
+      }
     }
   };
 
