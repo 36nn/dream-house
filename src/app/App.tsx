@@ -14,6 +14,7 @@ import { BottomAtmosphereBar } from '../components/editor/BottomAtmosphereBar';
 import { ActiveModeBanner } from '../components/editor/ActiveModeBanner';
 import { ChallengeOverlay } from '../components/editor/ChallengeOverlay';
 import { Toast } from '../components/ui/Toast';
+import { ErrorBoundary } from '../components/ui/ErrorBoundary';
 import { EditorTool } from '../types/game';
 
 export const App: React.FC = () => {
@@ -111,16 +112,18 @@ export const App: React.FC = () => {
       {screen === 'menu' && <MainMenu />}
       {screen === 'create' && <ProjectCreator />}
       {screen === 'editor' && (
-        <div className="w-full h-full relative">
-          <DreamHouseScene />
-          <TopToolbar />
-          <LeftToolDock />
-          <RightPropertiesPanel />
-          <BottomCatalogDrawer />
-          <BottomAtmosphereBar />
-          <ActiveModeBanner />
-          <ChallengeOverlay />
-        </div>
+        <ErrorBoundary>
+          <div className="w-full h-full relative">
+            <DreamHouseScene />
+            <TopToolbar />
+            <LeftToolDock />
+            <RightPropertiesPanel />
+            <BottomCatalogDrawer />
+            <BottomAtmosphereBar />
+            <ActiveModeBanner />
+            <ChallengeOverlay />
+          </div>
+        </ErrorBoundary>
       )}
 
       <MyProjectsModal />

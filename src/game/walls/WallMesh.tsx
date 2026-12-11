@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { ThreeEvent } from '@react-three/fiber';
 import { WallSegment, WallViewMode } from '../../types/game';
@@ -115,6 +115,13 @@ export const WallMesh: React.FC<WallMeshProps> = ({
       ),
     [pieces, wall.thickness, wallHash, len]
   );
+
+  // Dispose previous geometries on change/unmount to prevent WebGL memory leaks
+  useEffect(() => {
+    return () => {
+      pieceGeometries.forEach((g) => g.dispose());
+    };
+  }, [pieceGeometries]);
 
   const matDef = getMaterialById(wall.interiorMaterialId);
   // Always repeat (1, 1) because world-space UVs already encode exact meter scaling!

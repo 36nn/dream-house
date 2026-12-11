@@ -30,6 +30,14 @@ export const DEFAULT_PROFILE: PlayerProfile = {
  * Structured as an async-friendly repository so it can later be swapped
  * for a FastAPI + PostgreSQL REST client without touching editor logic.
  */
+function safeSetItem(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or private-mode SecurityError so editor never crashes
+  }
+}
+
 export const storageService = {
   listProjects(): ProjectData[] {
     try {
@@ -54,15 +62,19 @@ export const storageService = {
     } else {
       projects.unshift(updated);
     }
-    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
-    localStorage.setItem(LAST_PROJECT_KEY, updated.id);
+    safeSetItem(PROJECTS_KEY, JSON.stringify(projects));
+    safeSetItem(LAST_PROJECT_KEY, updated.id);
   },
 
   deleteProject(id: string): void {
     const projects = this.listProjects().filter((p) => p.id !== id);
-    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
-    if (localStorage.getItem(LAST_PROJECT_KEY) === id) {
-      localStorage.removeItem(LAST_PROJECT_KEY);
+    safeSetItem(PROJECTS_KEY, JSON.stringify(projects));
+    try {
+      if (localStorage.getItem(LAST_PROJECT_KEY) === id) {
+        localStorage.removeItem(LAST_PROJECT_KEY);
+      }
+    } catch {
+      // Ignore
     }
   },
 
@@ -88,7 +100,7 @@ export const storageService = {
     if (!target) return;
     target.name = newName.trim() || target.name;
     target.updatedAt = new Date().toISOString();
-    localStorage.setItem(PROJECTS_KEY, JSON.stringify(projects));
+    safeSetItem(PROJECTS_KEY, JSON.stringify(projects));
   },
 
   getLastProjectId(): string | null {
@@ -106,7 +118,7 @@ export const storageService = {
   },
 
   saveSettings(settings: GraphicsSettings): void {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    safeSetItem(SETTINGS_KEY, JSON.stringify(settings));
   },
 
   loadProfile(): PlayerProfile {
@@ -120,6 +132,6 @@ export const storageService = {
   },
 
   saveProfile(profile: PlayerProfile): void {
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    safeSetItem(PROFILE_KEY, JSON.stringify(profile));
   },
 };
