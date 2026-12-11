@@ -92,26 +92,48 @@ const GabledRoofMesh: React.FC<{
   maxH: number;
   roofColor: string;
 }> = ({ width, depth, cx, cz, maxH, roofColor }) => {
+  const alongX = width >= depth;
+  const span = alongX ? depth : width;
+  const run = alongX ? width : depth;
+  const peak = Math.min(1.85, Math.max(0.85, span * 0.28));
+
   const gableGeo = useMemo(() => {
     const shape = new THREE.Shape();
-    const hw = width / 2;
-    const peak = 1.65;
-    shape.moveTo(-hw, 0);
-    shape.lineTo(hw, 0);
+    const hs = span / 2;
+    shape.moveTo(-hs, 0);
+    shape.lineTo(hs, 0);
     shape.lineTo(0, peak);
     shape.closePath();
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth,
+      depth: run,
       bevelEnabled: false,
     });
-    geo.translate(0, 0, -depth / 2);
+    geo.translate(0, 0, -run / 2);
     return geo;
-  }, [width, depth]);
+  }, [span, run, peak]);
 
   return (
-    <mesh geometry={gableGeo} position={[cx, maxH, cz]} castShadow receiveShadow>
-      <meshStandardMaterial color={roofColor} roughness={0.84} />
-    </mesh>
+    <group position={[cx, maxH, cz]}>
+      {/* Warm cream eaves fascia board sitting flush on top of walls */}
+      <RoundedBox
+        args={[width + 0.06, 0.11, depth + 0.06]}
+        radius={0.02}
+        position={[0, 0.02, 0]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial color="#EFE7DC" roughness={0.8} />
+      </RoundedBox>
+      <mesh
+        geometry={gableGeo}
+        position={[0, 0.07, 0]}
+        rotation={[0, alongX ? Math.PI / 2 : 0, 0]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial color={roofColor} roughness={0.84} />
+      </mesh>
+    </group>
   );
 };
 
@@ -123,23 +145,18 @@ const HipRoofMesh: React.FC<{
   maxH: number;
   roofColor: string;
 }> = ({ width, depth, cx, cz, maxH, roofColor }) => {
+  const peak = Math.min(1.85, Math.max(0.85, Math.min(width, depth) * 0.28));
+
   const hipGeo = useMemo(() => {
     const hw = width / 2;
     const hd = depth / 2;
-    const peak = 1.75;
-    // Slight ridge along the longer axis for a true architectural hip roof
-    const ridgeHalfX = width > depth ? (width - depth) * 0.35 : 0;
-    const ridgeHalfZ = depth > width ? (depth - width) * 0.35 : 0;
+    const ridgeHalfX = width > depth ? (width - depth) * 0.36 : 0;
+    const ridgeHalfZ = depth > width ? (depth - width) * 0.36 : 0;
 
-    // 4 eaves corners
     const fl: [number, number, number] = [-hw, 0, hd];
     const fr: [number, number, number] = [hw, 0, hd];
     const br: [number, number, number] = [hw, 0, -hd];
     const bl: [number, number, number] = [-hw, 0, -hd];
-
-    // 2 ridge endpoints (collapse to apex if square)
-    const r1: [number, number, number] = [-ridgeHalfX, peak, -ridgeHalfZ];
-    const r2: [number, number, number] = [ridgeHalfX, peak, ridgeHalfZ];
 
     const positions: number[] = [];
     const pushTri = (
@@ -151,36 +168,25 @@ const HipRoofMesh: React.FC<{
     };
 
     if (width >= depth) {
-      // Ridge runs along X: r1 = (-rx, peak, 0), r2 = (+rx, peak, 0)
       const rl: [number, number, number] = [-ridgeHalfX, peak, 0];
       const rr: [number, number, number] = [ridgeHalfX, peak, 0];
-      // Front slope (quad -> 2 tris)
       pushTri(fl, fr, rr);
       pushTri(fl, rr, rl);
-      // Back slope
       pushTri(br, bl, rl);
       pushTri(br, rl, rr);
-      // Left hip
       pushTri(bl, fl, rl);
-      // Right hip
       pushTri(fr, br, rr);
     } else {
-      // Ridge runs along Z: r1 = (0, peak, -rz), r2 = (0, peak, +rz)
       const rb: [number, number, number] = [0, peak, -ridgeHalfZ];
       const rf: [number, number, number] = [0, peak, ridgeHalfZ];
-      // Left slope
       pushTri(bl, fl, rf);
       pushTri(bl, rf, rb);
-      // Right slope
       pushTri(fr, br, rb);
       pushTri(fr, rb, rf);
-      // Front hip
       pushTri(fl, fr, rf);
-      // Back hip
       pushTri(br, bl, rb);
     }
 
-    // Bottom soffit cap so underside is clean
     pushTri(fl, br, fr);
     pushTri(fl, bl, br);
 
@@ -188,83 +194,137 @@ const HipRoofMesh: React.FC<{
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.computeVertexNormals();
     return geo;
-  }, [width, depth]);
+  }, [width, depth, peak]);
 
   return (
     <group position={[cx, maxH, cz]}>
-      {/* Eaves trim board */}
-      <RoundedBox args={[width + 0.08, 0.12, depth + 0.08]} radius={0.02} position={[0, -0.02, 0]} castShadow receiveShadow>
+      <RoundedBox
+        args={[width + 0.06, 0.11, depth + 0.06]}
+        radius={0.02}
+        position={[0, 0.02, 0]}
+        castShadow
+        receiveShadow
+      >
         <meshStandardMaterial color="#EFE7DC" roughness={0.8} />
       </RoundedBox>
-      <mesh geometry={hipGeo} position={[0, 0.04, 0]} castShadow receiveShadow>
+      <mesh geometry={hipGeo} position={[0, 0.07, 0]} castShadow receiveShadow>
         <meshStandardMaterial color={roofColor} roughness={0.84} />
       </mesh>
     </group>
   );
 };
 
+interface RoofSection {
+  key: string;
+  width: number;
+  depth: number;
+  cx: number;
+  cz: number;
+  maxH: number;
+}
+
 const RoofOverlay: React.FC = () => {
   const project = useGameStore((s) => s.currentProject);
   if (!project || !project.building.exterior.roofVisible) return null;
-  const walls = project.building.walls;
-  if (walls.length < 3) return null;
 
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  let maxH = 2.8;
+  const { walls, rooms, exterior } = project.building;
+  if (walls.length < 2) return null;
 
-  for (const w of walls) {
-    minX = Math.min(minX, w.start[0], w.end[0]);
-    maxX = Math.max(maxX, w.start[0], w.end[0]);
-    minZ = Math.min(minZ, w.start[1], w.end[1]);
-    maxZ = Math.max(maxZ, w.start[1], w.end[1]);
-    maxH = Math.max(maxH, w.height);
+  const actualWallH = walls.reduce((h, w) => Math.max(h, w.height), 0) || 2.8;
+  const walledRooms = rooms.filter((r) => !r.id.startsWith('manual_room_'));
+
+  // Fit roof sections directly onto each enclosed room's walls (falls back to walls bbox if open)
+  const sections: RoofSection[] = [];
+  const overhang = 0.56; // covers wall thickness (0.22m) + cozy eaves overhang
+
+  if (walledRooms.length > 0) {
+    for (const r of walledRooms) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (const [px, pz] of r.polygon) {
+        minX = Math.min(minX, px);
+        maxX = Math.max(maxX, px);
+        minZ = Math.min(minZ, pz);
+        maxZ = Math.max(maxZ, pz);
+      }
+      sections.push({
+        key: r.id,
+        width: Math.max(1, maxX - minX + overhang),
+        depth: Math.max(1, maxZ - minZ + overhang),
+        cx: (minX + maxX) / 2,
+        cz: (minZ + maxZ) / 2,
+        maxH: actualWallH,
+      });
+    }
+  } else {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const w of walls) {
+      minX = Math.min(minX, w.start[0], w.end[0]);
+      maxX = Math.max(maxX, w.start[0], w.end[0]);
+      minZ = Math.min(minZ, w.start[1], w.end[1]);
+      maxZ = Math.max(maxZ, w.start[1], w.end[1]);
+    }
+    sections.push({
+      key: 'walls_fallback',
+      width: Math.max(1, maxX - minX + overhang),
+      depth: Math.max(1, maxZ - minZ + overhang),
+      cx: (minX + maxX) / 2,
+      cz: (minZ + maxZ) / 2,
+      maxH: actualWallH,
+    });
   }
 
-  const width = Math.max(1, maxX - minX + 0.65);
-  const depth = Math.max(1, maxZ - minZ + 0.65);
-  const cx = (minX + maxX) / 2;
-  const cz = (minZ + maxZ) / 2;
-  const { roofStyle, roofColor } = project.building.exterior;
-
-  if (roofStyle === 'flat') {
-    return (
-      <RoundedBox
-        args={[width, 0.24, depth]}
-        radius={0.04}
-        position={[cx, maxH + 0.12, cz]}
-        castShadow
-        receiveShadow
-      >
-        <meshStandardMaterial color={roofColor} roughness={0.82} />
-      </RoundedBox>
-    );
-  }
-
-  if (roofStyle === 'hip') {
-    return (
-      <HipRoofMesh
-        width={width}
-        depth={depth}
-        cx={cx}
-        cz={cz}
-        maxH={maxH}
-        roofColor={roofColor}
-      />
-    );
-  }
+  const { roofStyle, roofColor } = exterior;
 
   return (
-    <GabledRoofMesh
-      width={width}
-      depth={depth}
-      cx={cx}
-      cz={cz}
-      maxH={maxH}
-      roofColor={roofColor}
-    />
+    <group>
+      {sections.map((sec) => {
+        if (roofStyle === 'flat') {
+          return (
+            <group key={sec.key} position={[sec.cx, sec.maxH, sec.cz]}>
+              <RoundedBox
+                args={[sec.width, 0.22, sec.depth]}
+                radius={0.04}
+                position={[0, 0.11, 0]}
+                castShadow
+                receiveShadow
+              >
+                <meshStandardMaterial color={roofColor} roughness={0.82} />
+              </RoundedBox>
+            </group>
+          );
+        }
+        if (roofStyle === 'hip') {
+          return (
+            <HipRoofMesh
+              key={sec.key}
+              width={sec.width}
+              depth={sec.depth}
+              cx={sec.cx}
+              cz={sec.cz}
+              maxH={sec.maxH}
+              roofColor={roofColor}
+            />
+          );
+        }
+        return (
+          <GabledRoofMesh
+            key={sec.key}
+            width={sec.width}
+            depth={sec.depth}
+            cx={sec.cx}
+            cz={sec.cz}
+            maxH={sec.maxH}
+            roofColor={roofColor}
+          />
+        );
+      })}
+    </group>
   );
 };
 
