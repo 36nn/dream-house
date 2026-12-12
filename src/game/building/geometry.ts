@@ -302,3 +302,41 @@ export function snapToNearestWall(
 
   return best ? { position: best.position, rotationY: best.rotationY } : null;
 }
+
+/**
+ * Finds the top surface elevation (Y in meters) of any supporting furniture
+ * (tables, desks, vanities, counters, nightstands, mantels) underneath world XZ point `pt`.
+ * Returns 0 if no supporting surface is under `pt`.
+ */
+export function findSupportSurfaceY(
+  pt: Vec2,
+  furniture: PlacedFurniture[],
+  ignoreId?: string
+): number {
+  let maxY = 0;
+
+  for (const item of furniture) {
+    if (item.id === ignoreId) continue;
+    const def = getCatalogItem(item.catalogId);
+    if (!def || !def.surfaceHeight) continue;
+
+    const cos = Math.cos(-item.rotationY);
+    const sin = Math.sin(-item.rotationY);
+    const relX = pt[0] - item.position[0];
+    const relZ = pt[1] - item.position[2];
+    const localX = relX * cos - relZ * sin;
+    const localZ = relX * sin + relZ * cos;
+
+    const halfW = (def.dimensions[0] * item.scale) / 2 + 0.04;
+    const halfD = (def.dimensions[2] * item.scale) / 2 + 0.04;
+
+    if (Math.abs(localX) <= halfW && Math.abs(localZ) <= halfD) {
+      const topY = item.position[1] + def.surfaceHeight * item.scale;
+      if (topY > maxY) {
+        maxY = topY;
+      }
+    }
+  }
+
+  return Math.round(maxY * 100) / 100;
+}

@@ -1462,6 +1462,66 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
   },
 ];
 
+const SURFACE_ITEM_IDS = new Set([
+  'table_lamp',
+  'lamp_mushroom',
+  'lamp_banker',
+  'candle_cluster',
+  'lamp_sconce',
+  'vase_duo',
+  'plant_cactus',
+  'plant_monstera',
+  'woven_baskets',
+]);
+
+const SURFACE_HEIGHT_MAP: Record<string, number> = {
+  coffee_table_oval: 0.44,
+  coffee_table_glass: 0.42,
+  fireplace_hearth: 1.23,
+  fireplace_modern: 1.28,
+  record_console: 0.73,
+  tv_retro_stand: 0.63,
+  nightstand_round: 0.51,
+  nightstand_drawer: 0.57,
+  vanity_mirror: 0.82,
+  dresser_chest: 1.22,
+  kitchen_counter: 0.9,
+  kitchen_corner: 0.9,
+  kitchen_island: 0.93,
+  kitchen_coffee_bar: 0.9,
+  kitchen_cart: 0.85,
+  kitchen_dishwasher: 0.89,
+  kitchen_microwave_stand: 0.89,
+  kitchen_toaster_station: 0.89,
+  kitchen_mixer_counter: 0.89,
+  kitchen_wine_cooler: 0.86,
+  kitchen_breakfast_bar: 1.06,
+  bath_vanity: 0.88,
+  bath_vanity_double: 0.88,
+  washer_dryer: 0.86,
+  dining_set: 0.78,
+  dining_family_6: 0.78,
+  dining_bistro: 0.77,
+  side_table_sq: 0.54,
+  dining_sideboard: 0.84,
+  study_desk: 0.78,
+  desk_l_corner: 0.78,
+  desk_dual_monitor: 0.78,
+  reading_desk: 0.77,
+  podcast_desk: 0.78,
+  file_cabinet: 0.61,
+  cube_organizer: 0.88,
+};
+
+for (const item of FURNITURE_CATALOG) {
+  if (SURFACE_ITEM_IDS.has(item.id)) {
+    item.isSurfaceItem = true;
+  }
+  if (SURFACE_HEIGHT_MAP[item.id] !== undefined) {
+    item.surfaceHeight = SURFACE_HEIGHT_MAP[item.id];
+  }
+}
+
 export function getCatalogItem(id: string): FurnitureCatalogItem | undefined {
   return FURNITURE_CATALOG.find((item) => item.id === id);
 }

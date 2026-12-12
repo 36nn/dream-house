@@ -112,6 +112,10 @@ export interface FurnitureCatalogItem {
   isOutdoor?: boolean;
   isRug?: boolean;
   isWallMounted?: boolean;
+  /** Small tabletop decor/lamps that auto-stack onto tables, counters, vanities, etc. */
+  isSurfaceItem?: boolean;
+  /** Height (in meters at scale=1) of this item's flat top surface that can hold tabletop items */
+  surfaceHeight?: number;
   modelType: string;
 }
 

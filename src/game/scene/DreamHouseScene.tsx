@@ -10,6 +10,7 @@ import { FurnitureMesh } from '../furniture/FurnitureMesh';
 import {
   clampToPlot,
   findCollidingFurniture,
+  findSupportSurfaceY,
   projectPointOntoWall,
   snapPoint,
   snapToNearestWall,
@@ -455,8 +456,11 @@ const SceneContent: React.FC = () => {
             });
           }
         } else {
+          const nextY = def?.isSurfaceItem
+            ? findSupportSurfaceY(clamped, building.furniture, draggingFurnitureId)
+            : existing.position[1];
           updateFurniture(draggingFurnitureId, {
-            position: [clamped[0], existing.position[1], clamped[1]],
+            position: [clamped[0], nextY, clamped[1]],
           });
         }
       }
@@ -529,7 +533,10 @@ const SceneContent: React.FC = () => {
         return;
       }
       if (isPointInsidePlot(snapped)) {
-        placeFurniture(selectedCatalogId, [snapped[0], 0, snapped[1]], placingRotationY);
+        const placeY = def?.isSurfaceItem
+          ? findSupportSurfaceY(snapped, building.furniture)
+          : 0;
+        placeFurniture(selectedCatalogId, [snapped[0], placeY, snapped[1]], placingRotationY);
       }
       return;
     }
@@ -834,8 +841,32 @@ const SceneContent: React.FC = () => {
               updateFurniture(item.id, { color: selectedColor });
               return;
             }
+            if (activeTool === 'furniture' && selectedCatalogId) {
+              const placingDef = getCatalogItem(selectedCatalogId);
+              if (placingDef?.isSurfaceItem) {
+                const rawPt: Vec2 = [e.point.x, e.point.z];
+                const pt = clampToPlot(
+                  snapPoint(rawPt, Math.min(0.25, settings.gridSize), settings.snapToGrid),
+                  plot.width,
+                  plot.depth,
+                  0.35
+                );
+                const placeY = findSupportSurfaceY(pt, building.furniture);
+                placeFurniture(selectedCatalogId, [pt[0], placeY, pt[1]], placingRotationY);
+              }
+              return;
+            }
             if (activeTool === 'select') {
               setSelection({ kind: 'furniture', id: item.id });
+            }
+          }}
+          onPointerMove={(e) => {
+            if (activeTool === 'furniture' && previewCatalog?.isSurfaceItem) {
+              e.stopPropagation();
+              const rawPt: Vec2 = [e.point.x, e.point.z];
+              setHoverPoint(
+                snapPoint(rawPt, Math.min(0.25, settings.gridSize), settings.snapToGrid)
+              );
             }
           }}
           onPointerDown={(e) => {
@@ -984,13 +1015,16 @@ const SceneContent: React.FC = () => {
             />
           );
         }
+        const previewY = previewCatalog.isSurfaceItem
+          ? findSupportSurfaceY(hoverPoint, building.furniture)
+          : 0;
         return (
           <FurnitureMesh
             item={{
               id: 'preview',
               catalogId: previewCatalog.id,
               floorIndex: 0,
-              position: [hoverPoint[0], 0, hoverPoint[1]],
+              position: [hoverPoint[0], previewY, hoverPoint[1]],
               rotationY: placingRotationY,
               scale: 1,
               color: previewCatalog.defaultColor,

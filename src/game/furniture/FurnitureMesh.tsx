@@ -13,6 +13,7 @@ interface FurnitureMeshProps {
   isValidPreview?: boolean;
   onSelect?: (e: ThreeEvent<MouseEvent>) => void;
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
+  onPointerMove?: (e: ThreeEvent<PointerEvent>) => void;
 }
 
 export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
@@ -22,6 +23,7 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
   isValidPreview = true,
   onSelect,
   onPointerDown,
+  onPointerMove,
 }) => {
   const def = getCatalogItem(item.catalogId);
   if (!def) return null;
@@ -883,6 +885,7 @@ export const FurnitureMesh: React.FC<FurnitureMeshProps> = ({
       scale={item.scale}
       onClick={onSelect}
       onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
     >
       {renderModel()}
       {/* Selection ring indicator on floor */}
