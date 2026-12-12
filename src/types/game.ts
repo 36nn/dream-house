@@ -111,6 +111,7 @@ export interface FurnitureCatalogItem {
   isLightSource?: boolean;
   isOutdoor?: boolean;
   isRug?: boolean;
+  isWallMounted?: boolean;
   modelType: string;
 }
 

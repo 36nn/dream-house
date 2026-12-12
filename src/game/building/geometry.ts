@@ -246,3 +246,59 @@ export function findCollidingFurniture(
   }
   return null;
 }
+
+/**
+ * Snaps a wall-mounted item (mirror cabinet, hanging cupboard, range hood)
+ * flush against the nearest wall within maxDist, facing cleanly into the room.
+ * Returns null if no wall is close enough (prevents placing in midair).
+ */
+export function snapToNearestWall(
+  pt: Vec2,
+  walls: WallSegment[],
+  itemWidth: number,
+  itemDepth: number,
+  maxDist = 1.25
+): { position: [number, number]; rotationY: number } | null {
+  let best: { position: [number, number]; rotationY: number; dist: number } | null = null;
+
+  for (const w of walls) {
+    const ax = w.start[0];
+    const az = w.start[1];
+    const bx = w.end[0];
+    const bz = w.end[1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    if (len < itemWidth + 0.1) continue;
+
+    // Project point onto wall segment, clamped away from corners
+    const rawT = ((pt[0] - ax) * dx + (pt[1] - az) * dz) / (len * len);
+    const marginT = Math.min(0.45, (itemWidth / 2 + 0.08) / len);
+    const t = Math.max(marginT, Math.min(1 - marginT, rawT));
+
+    const px = ax + t * dx;
+    const pz = az + t * dz;
+    const d = Math.hypot(pt[0] - px, pt[1] - pz);
+    if (d > maxDist) continue;
+    if (best && d >= best.dist) continue;
+
+    // Unit wall normal perpendicular to wall direction
+    const nx = -dz / len;
+    const nz = dx / len;
+    const side = (pt[0] - px) * nx + (pt[1] - pz) * nz >= 0 ? 1 : -1;
+    const outX = nx * side;
+    const outZ = nz * side;
+
+    const offsetFromCenter = w.thickness / 2 + itemDepth / 2 + 0.005;
+    // In Three.js, local +Z rotated by rotationY points toward (sin(rotY), cos(rotY))
+    const rotationY = Math.atan2(outX, outZ);
+
+    best = {
+      position: [px + outX * offsetFromCenter, pz + outZ * offsetFromCenter],
+      rotationY,
+      dist: d,
+    };
+  }
+
+  return best ? { position: best.position, rotationY: best.rotationY } : null;
+}

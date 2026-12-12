@@ -12,6 +12,7 @@ import {
   findCollidingFurniture,
   projectPointOntoWall,
   snapPoint,
+  snapToNearestWall,
   wallAngle,
   wallLength,
 } from '../building/geometry';
@@ -357,6 +358,7 @@ const SceneContent: React.FC = () => {
   const placeFurniture = useGameStore((s) => s.placeFurniture);
   const updateFurniture = useGameStore((s) => s.updateFurniture);
   const deleteFurniture = useGameStore((s) => s.deleteFurniture);
+  const showToast = useGameStore((s) => s.showToast);
 
   const [hoverPoint, setHoverPoint] = useState<Vec2 | null>(null);
   const [draggingFurnitureId, setDraggingFurnitureId] = useState<string | null>(null);
@@ -438,9 +440,25 @@ const SceneContent: React.FC = () => {
       const clamped = clampToPlot(snapped, plot.width, plot.depth, 0.4);
       const existing = building.furniture.find((f) => f.id === draggingFurnitureId);
       if (existing) {
-        updateFurniture(draggingFurnitureId, {
-          position: [clamped[0], existing.position[1], clamped[1]],
-        });
+        const def = getCatalogItem(existing.catalogId);
+        if (def?.isWallMounted) {
+          const wallSnap = snapToNearestWall(
+            raw,
+            building.walls,
+            def.dimensions[0] * existing.scale,
+            def.dimensions[2] * existing.scale
+          );
+          if (wallSnap) {
+            updateFurniture(draggingFurnitureId, {
+              position: [wallSnap.position[0], existing.position[1], wallSnap.position[1]],
+              rotationY: wallSnap.rotationY,
+            });
+          }
+        } else {
+          updateFurniture(draggingFurnitureId, {
+            position: [clamped[0], existing.position[1], clamped[1]],
+          });
+        }
       }
     }
   };
@@ -491,6 +509,25 @@ const SceneContent: React.FC = () => {
     );
 
     if (activeTool === 'furniture' && selectedCatalogId) {
+      const def = getCatalogItem(selectedCatalogId);
+      if (def?.isWallMounted) {
+        const wallSnap = snapToNearestWall(
+          raw,
+          building.walls,
+          def.dimensions[0],
+          def.dimensions[2]
+        );
+        if (wallSnap) {
+          placeFurniture(
+            selectedCatalogId,
+            [wallSnap.position[0], 0, wallSnap.position[1]],
+            wallSnap.rotationY
+          );
+        } else {
+          showToast(getTranslations(settings.language ?? 'ru').toastWallMountOnly);
+        }
+        return;
+      }
       if (isPointInsidePlot(snapped)) {
         placeFurniture(selectedCatalogId, [snapped[0], 0, snapped[1]], placingRotationY);
       }
@@ -544,6 +581,25 @@ const SceneContent: React.FC = () => {
         setWallDrawStart(null);
       }
       return;
+    }
+    if (activeTool === 'furniture' && selectedCatalogId) {
+      const def = getCatalogItem(selectedCatalogId);
+      if (def?.isWallMounted) {
+        const wallSnap = snapToNearestWall(
+          [e.point.x, e.point.z],
+          building.walls,
+          def.dimensions[0],
+          def.dimensions[2]
+        );
+        if (wallSnap) {
+          placeFurniture(
+            selectedCatalogId,
+            [wallSnap.position[0], 0, wallSnap.position[1]],
+            wallSnap.rotationY
+          );
+        }
+        return;
+      }
     }
     setSelection({ kind: 'wall', id: wall.id });
   };
@@ -898,23 +954,54 @@ const SceneContent: React.FC = () => {
       )}
 
       {/* Live Furniture Placement Preview */}
-      {activeTool === 'furniture' && previewCatalog && hoverPoint && (
-        <FurnitureMesh
-          item={{
-            id: 'preview',
-            catalogId: previewCatalog.id,
-            floorIndex: 0,
-            position: [hoverPoint[0], 0, hoverPoint[1]],
-            rotationY: placingRotationY,
-            scale: 1,
-            color: previewCatalog.defaultColor,
-            accentColor: previewCatalog.accentColor,
-            materialId: previewCatalog.defaultMaterialId,
-          }}
-          isPreview
-          isValidPreview={isPointInsidePlot(hoverPoint)}
-        />
-      )}
+      {activeTool === 'furniture' && previewCatalog && hoverPoint && (() => {
+        if (previewCatalog.isWallMounted) {
+          const wallSnap = snapToNearestWall(
+            hoverPoint,
+            building.walls,
+            previewCatalog.dimensions[0],
+            previewCatalog.dimensions[2]
+          );
+          const pos: [number, number, number] = wallSnap
+            ? [wallSnap.position[0], 0, wallSnap.position[1]]
+            : [hoverPoint[0], 0, hoverPoint[1]];
+          const rotY = wallSnap ? wallSnap.rotationY : placingRotationY;
+          return (
+            <FurnitureMesh
+              item={{
+                id: 'preview',
+                catalogId: previewCatalog.id,
+                floorIndex: 0,
+                position: pos,
+                rotationY: rotY,
+                scale: 1,
+                color: previewCatalog.defaultColor,
+                accentColor: previewCatalog.accentColor,
+                materialId: previewCatalog.defaultMaterialId,
+              }}
+              isPreview
+              isValidPreview={Boolean(wallSnap)}
+            />
+          );
+        }
+        return (
+          <FurnitureMesh
+            item={{
+              id: 'preview',
+              catalogId: previewCatalog.id,
+              floorIndex: 0,
+              position: [hoverPoint[0], 0, hoverPoint[1]],
+              rotationY: placingRotationY,
+              scale: 1,
+              color: previewCatalog.defaultColor,
+              accentColor: previewCatalog.accentColor,
+              materialId: previewCatalog.defaultMaterialId,
+            }}
+            isPreview
+            isValidPreview={isPointInsidePlot(hoverPoint)}
+          />
+        );
+      })()}
 
       <CameraRig />
     </>

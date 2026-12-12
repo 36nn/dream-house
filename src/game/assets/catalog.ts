@@ -419,6 +419,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
     accentColor: '#C9A46B',
     defaultMaterialId: 'furn_painted_matte',
     price: 290,
+    isWallMounted: true,
     modelType: 'kitchen_wall_cab',
   },
   {
@@ -507,6 +508,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
     accentColor: '#4A4B56',
     defaultMaterialId: 'furn_brushed_metal',
     price: 340,
+    isWallMounted: true,
     modelType: 'kitchen_range_hood',
   },
   {
@@ -697,6 +699,7 @@ export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
     accentColor: '#DCEEF2',
     defaultMaterialId: 'furn_matte_wood',
     price: 210,
+    isWallMounted: true,
     modelType: 'bath_mirror_cab',
   },
 
